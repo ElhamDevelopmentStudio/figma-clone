@@ -8,7 +8,9 @@ import {
   Columns2,
   Columns3,
   CreditCard,
+  Eye,
   FileText,
+  GripVertical,
   Heading1,
   ImageIcon,
   Layers,
@@ -22,6 +24,7 @@ import {
   Type,
   Video,
 } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   EditorBtns,
   EditorElement,
@@ -29,7 +32,7 @@ import {
 } from "@/providers/editor/editor-provider";
 import {
   PREBUILT_BLOCKS,
-  PrebuiltBlockMeta,
+  PrebuiltBlockId,
   createElementByType,
 } from "@/lib/editor-blocks";
 import { getMedia } from "@/lib/queries";
@@ -70,6 +73,9 @@ const ELEMENTS_LIST: {
 export default function StudioLeftPanel({ subAccountId }: Props) {
   const { state, dispatch } = useEditor();
   const [tab, setTab] = useState<TabId>("blocks");
+  const [previewBlockId, setPreviewBlockId] = useState<PrebuiltBlockId | null>(
+    "hero"
+  );
   const [mediaData, setMediaData] = useState<GetMediaFiles>(null);
 
   useEffect(() => {
@@ -87,18 +93,6 @@ export default function StudioLeftPanel({ subAccountId }: Props) {
       return sel.id;
     }
     return "__body";
-  };
-
-  const handleInsertBlock = (block: PrebuiltBlockMeta) => {
-    const node = block.create();
-    dispatch({
-      type: "ADD_ELEMENT",
-      payload: {
-        containerId: "__body",
-        elementDetails: node,
-      },
-    });
-    toast.success(`Added ${block.name}`);
   };
 
   const handleInsertElement = (type: EditorBtns | "heading" | "button") => {
@@ -183,7 +177,8 @@ export default function StudioLeftPanel({ subAccountId }: Props) {
         {tab === "blocks" && (
           <div className="space-y-4">
             <p className="text-[11px] leading-relaxed text-muted-foreground">
-              Click or drag any ready-made section to add it to your page.
+              Click any section to preview it, then drag and drop it onto the
+              canvas.
             </p>
             {(["Sections", "Conversion"] as const).map((cat) => (
               <div key={cat} className="space-y-2">
@@ -192,28 +187,67 @@ export default function StudioLeftPanel({ subAccountId }: Props) {
                 </p>
                 <div className="space-y-2">
                   {PREBUILT_BLOCKS.filter((b) => b.category === cat).map(
-                    (block) => (
-                      <div
-                        key={block.id}
-                        draggable
-                        onDragStart={(e) => {
-                          e.dataTransfer.setData("prebuiltBlock", block.id);
-                          e.dataTransfer.effectAllowed = "copy";
-                        }}
-                        onClick={() => handleInsertBlock(block)}
-                        className="group cursor-pointer rounded-xl border border-border/70 bg-card/70 p-3 transition-all duration-150 hover:border-primary/50 hover:bg-card active:scale-[0.98]"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors">
-                            {block.name}
-                          </span>
-                          <Plus className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:rotate-90 group-hover:text-primary" />
+                    (block) => {
+                      const isPreviewOpen = previewBlockId === block.id;
+                      return (
+                        <div
+                          key={block.id}
+                          draggable
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData("prebuiltBlock", block.id);
+                            e.dataTransfer.effectAllowed = "copy";
+                          }}
+                          onClick={() =>
+                            setPreviewBlockId(isPreviewOpen ? null : block.id)
+                          }
+                          className={cn(
+                            "group cursor-grab active:cursor-grabbing rounded-xl border p-3 transition-all duration-150",
+                            isPreviewOpen
+                              ? "border-primary/60 bg-card shadow-sm"
+                              : "border-border/70 bg-card/70 hover:border-border hover:bg-card"
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50 group-hover:text-muted-foreground" />
+                              <span className="truncate text-xs font-semibold text-foreground group-hover:text-primary transition-colors">
+                                {block.name}
+                              </span>
+                            </div>
+                            <Eye
+                              className={cn(
+                                "h-3.5 w-3.5 shrink-0 transition-colors",
+                                isPreviewOpen
+                                  ? "text-primary"
+                                  : "text-muted-foreground/50 group-hover:text-muted-foreground"
+                              )}
+                            />
+                          </div>
+                          <p className="mt-1 pl-5 text-[11px] leading-snug text-muted-foreground">
+                            {block.description}
+                          </p>
+
+                          <AnimatePresence initial={false}>
+                            {isPreviewOpen && (
+                              <motion.div
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: "auto" }}
+                                exit={{ opacity: 0, height: 0 }}
+                                transition={{ duration: 0.18, ease: "easeOut" }}
+                                className="overflow-hidden"
+                              >
+                                <div className="mt-3 space-y-2 border-t border-border/60 pt-3">
+                                  <BlockThumbnail id={block.id} />
+                                  <p className="text-center font-mono text-[10px] text-primary">
+                                    Drag onto canvas to place
+                                  </p>
+                                </div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
                         </div>
-                        <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-                          {block.description}
-                        </p>
-                      </div>
-                    )
+                      );
+                    }
                   )}
                 </div>
               </div>
@@ -386,4 +420,84 @@ function LayerNode({
         ))}
     </div>
   );
+}
+
+function BlockThumbnail({ id }: { id: PrebuiltBlockId }) {
+  switch (id) {
+    case "hero":
+      return (
+        <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-center space-y-1.5">
+          <div className="mx-auto h-2 w-3/4 rounded bg-zinc-200" />
+          <div className="mx-auto h-1.5 w-1/2 rounded bg-zinc-600" />
+          <div className="mx-auto mt-2 h-4 w-16 rounded bg-emerald-500" />
+        </div>
+      );
+    case "features":
+      return (
+        <div className="rounded-lg border border-zinc-200 bg-white p-2.5 space-y-2">
+          <div className="mx-auto h-1.5 w-1/2 rounded bg-zinc-800" />
+          <div className="grid grid-cols-3 gap-1.5">
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className="rounded bg-zinc-100 p-1.5 space-y-1"
+              >
+                <div className="h-1.5 w-3/4 rounded bg-zinc-700" />
+                <div className="h-1 w-full rounded bg-zinc-400" />
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    case "split":
+      return (
+        <div className="grid grid-cols-2 items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 p-2.5">
+          <div className="space-y-1.5">
+            <div className="h-2 w-4/5 rounded bg-zinc-800" />
+            <div className="h-1.5 w-full rounded bg-zinc-400" />
+            <div className="h-1.5 w-1/2 rounded bg-emerald-500" />
+          </div>
+          <div className="h-12 rounded-md bg-zinc-300" />
+        </div>
+      );
+    case "lead-capture":
+      return (
+        <div className="rounded-lg border border-zinc-200 bg-zinc-100 p-2.5">
+          <div className="mx-auto max-w-[140px] rounded-md border border-zinc-200 bg-white p-2 space-y-1.5">
+            <div className="h-1.5 w-2/3 rounded bg-zinc-800" />
+            <div className="h-3 w-full rounded border border-zinc-200 bg-zinc-50" />
+            <div className="h-3 w-full rounded border border-zinc-200 bg-zinc-50" />
+            <div className="h-3.5 w-full rounded bg-emerald-500" />
+          </div>
+        </div>
+      );
+    case "checkout":
+      return (
+        <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-zinc-200 bg-white p-2.5">
+          <div className="space-y-1.5">
+            <div className="h-2 w-2/3 rounded bg-zinc-800" />
+            <div className="h-3 w-1/2 rounded bg-emerald-500/30" />
+            <div className="h-1.5 w-full rounded bg-zinc-300" />
+          </div>
+          <div className="rounded border border-zinc-200 bg-zinc-50 p-1.5 space-y-1">
+            <div className="h-2.5 w-full rounded bg-white border border-zinc-200" />
+            <div className="h-3 w-full rounded bg-zinc-900" />
+          </div>
+        </div>
+      );
+    case "cta-banner":
+      return (
+        <div className="rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-center space-y-1.5">
+          <div className="mx-auto h-2 w-2/3 rounded bg-zinc-100" />
+          <div className="mx-auto h-4 w-14 rounded bg-emerald-500" />
+        </div>
+      );
+    case "footer":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2.5">
+          <div className="h-1.5 w-20 rounded bg-zinc-500" />
+          <div className="h-1.5 w-10 rounded bg-emerald-500" />
+        </div>
+      );
+  }
 }
