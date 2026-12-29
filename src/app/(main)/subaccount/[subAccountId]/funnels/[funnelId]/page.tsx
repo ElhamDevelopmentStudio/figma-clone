@@ -1,6 +1,8 @@
 import BlurPage from "@/components/global/BlurPage";
+import { PageContainer, PageHeader } from "@/components/global/PageHeader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getFunnel } from "@/lib/queries";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import React from "react";
@@ -24,33 +26,49 @@ const FunnelIdPage = async (props: Props) => {
 
   return (
     <BlurPage>
-      <Link
-        href={`/subaccount/${params.subAccountId}/funnels`}
-        className="flex justify-between gap-4 mb-4 text-muted-foreground"
-      >
-        Back
-      </Link>
-      <h1 className="text-3xl mb-8">{funnelPages.name}</h1>
-      <Tabs defaultValue="steps" className="w-full">
-        <TabsList className="grid  grid-cols-2 w-[50%] bg-transparent ">
-          <TabsTrigger value="steps">Steps</TabsTrigger>
-          <TabsTrigger value="settings">Settings</TabsTrigger>
-        </TabsList>
-        <TabsContent value="steps">
-          <FunnelSteps
-            funnel={funnelPages}
-            subaccountId={params.subAccountId}
-            pages={funnelPages.FunnelPages}
-            funnelId={params.funnelId}
-          />
-        </TabsContent>
-        <TabsContent value="settings">
-          <FunnelSettings
-            subaccountId={params.subAccountId}
-            defaultData={funnelPages}
-          />
-        </TabsContent>
-      </Tabs>
+      <PageContainer className="pb-12">
+        <Link
+          href={`/subaccount/${params.subAccountId}/funnels`}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to Funnels
+        </Link>
+
+        <PageHeader
+          title={funnelPages.name}
+          description={
+            funnelPages.subDomainName
+              ? `Published subdomain: ${funnelPages.subDomainName}.${process.env.NEXT_PUBLIC_DOMAIN}`
+              : "Configure funnel steps, pages, and domain settings."
+          }
+        />
+
+        <Tabs defaultValue="steps" className="w-full space-y-6">
+          <TabsList className="h-9 border border-border/60 bg-muted/40 p-1">
+            <TabsTrigger value="steps" className="h-7 px-3 text-xs">
+              Steps
+            </TabsTrigger>
+            <TabsTrigger value="settings" className="h-7 px-3 text-xs">
+              Settings
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="steps" className="mt-0">
+            <FunnelSteps
+              funnel={funnelPages}
+              subaccountId={params.subAccountId}
+              pages={funnelPages.FunnelPages}
+              funnelId={params.funnelId}
+            />
+          </TabsContent>
+          <TabsContent value="settings" className="mt-0">
+            <FunnelSettings
+              subaccountId={params.subAccountId}
+              defaultData={funnelPages}
+            />
+          </TabsContent>
+        </Tabs>
+      </PageContainer>
     </BlurPage>
   );
 };

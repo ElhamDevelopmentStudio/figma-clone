@@ -68,7 +68,15 @@ const PipelineLane: React.FC<PipelaneLaneProps> = ({
     );
   }, [tickets]);
 
-  const randomColor = `#${Math.random().toString(16).slice(2, 8)}`;
+  const LANE_COLORS = [
+    "#3b82f6",
+    "#10b981",
+    "#f59e0b",
+    "#8b5cf6",
+    "#ec4899",
+    "#06b6d4",
+  ];
+  const laneColor = LANE_COLORS[index % LANE_COLORS.length];
 
   const addNewTicket = (ticket: TicketWithTags[0]) => {
     setAllTickets([...allTickets, ticket]);
@@ -140,28 +148,39 @@ const PipelineLane: React.FC<PipelaneLaneProps> = ({
           >
             <AlertDialog>
               <DropdownMenu>
-                <div className="bg-slate-200/30 dark:bg-background/20  h-[700px] w-[300px] px-4 relative rounded-lg overflow-hidden flex-shrink-0 ">
+                <div className="relative h-[680px] w-[310px] flex-shrink-0 overflow-hidden rounded-xl border border-border/60 bg-card/70 px-3">
                   <div
                     {...provided.dragHandleProps}
-                    className=" h-14 backdrop-blur-lg dark:bg-background/40 bg-slate-200/60  absolute top-0 left-0 right-0 z-10 "
+                    className="absolute left-0 right-0 top-0 z-10 h-12 border-b border-border/60 bg-card/90 backdrop-blur-md"
                   >
-                    <div className="h-full flex items-center p-4 justify-between cursor-grab border-b-[1px] ">
-                      {/* {laneDetails.order} */}
-                      <div className="flex items-center w-full gap-2">
-                        <div
-                          className={cn("w-4 h-4 rounded-full")}
-                          style={{ background: randomColor }}
+                    <div className="flex h-full cursor-grab items-center justify-between gap-2 px-3">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ background: laneColor }}
                         />
-                        <span className="font-bold text-sm">
+                        <span className="truncate text-[13px] font-medium text-foreground">
                           {laneDetails.name}
                         </span>
+                        <span className="text-[11px] text-muted-foreground tabular-nums">
+                          {tickets.length}
+                        </span>
                       </div>
-                      <div className="flex items-center flex-row">
-                        <Badge className="bg-white text-black">
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <Badge
+                          variant="outline"
+                          className="border-border/60 bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-foreground tabular-nums"
+                        >
                           {amt.format(laneAmt)}
                         </Badge>
-                        <DropdownMenuTrigger>
-                          <MoreVertical className="text-muted-foreground cursor-pointer" />
+                        <DropdownMenuTrigger asChild>
+                          <button
+                            type="button"
+                            aria-label="Lane actions"
+                            className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+                          >
+                            <MoreVertical className="h-3.5 w-3.5" />
+                          </button>
                         </DropdownMenuTrigger>
                       </div>
                     </div>

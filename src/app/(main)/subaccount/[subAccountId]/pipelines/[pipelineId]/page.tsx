@@ -1,3 +1,5 @@
+import BlurPage from "@/components/global/BlurPage";
+import { PageContainer } from "@/components/global/PageHeader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { db } from "@/lib/db";
 import {
@@ -33,36 +35,44 @@ const PipelinesIdPage = async (props: Props) => {
   )) as LaneDetails[];
 
   return (
-    <Tabs defaultValue="view" className="w-full">
-      <TabsList className="bg-transparent border-b-2 h-16 w-full justify-between mb-4">
-        <PipelineInfoBar
-          pipelineId={params.pipelineId}
-          subAccountId={params.subAccountId}
-          pipelines={pipelines}
-        />
-        <div>
-          <TabsTrigger value="view">Pipeline View</TabsTrigger>
-          <TabsTrigger value="settings">Settings</TabsTrigger>
-        </div>
-      </TabsList>
-      <TabsContent value="view">
-        <PipelineView
-          lanes={lanes}
-          pipelineDetails={pipelineDetails}
-          pipelineId={params.pipelineId}
-          subaccountId={params.subAccountId}
-          updateLanesOrder={updateLanesOrder}
-          updateTicketsOrder={updateTicketsOrder}
-        />
-      </TabsContent>
-      <TabsContent value="settings">
-        <PipelineSettings
-          pipelineId={params.pipelineId}
-          pipelines={pipelines}
-          subaccountId={params.subAccountId}
-        />
-      </TabsContent>
-    </Tabs>
+    <BlurPage>
+      <PageContainer className="max-w-full pb-10">
+        <Tabs defaultValue="view" className="w-full space-y-5">
+          <div className="flex flex-col gap-3 border-b border-border/60 pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <PipelineInfoBar
+              pipelineId={params.pipelineId}
+              subAccountId={params.subAccountId}
+              pipelines={pipelines}
+            />
+            <TabsList className="h-9 w-fit border border-border/60 bg-muted/40 p-1">
+              <TabsTrigger value="view" className="h-7 px-3 text-xs">
+                Board
+              </TabsTrigger>
+              <TabsTrigger value="settings" className="h-7 px-3 text-xs">
+                Settings
+              </TabsTrigger>
+            </TabsList>
+          </div>
+          <TabsContent value="view" className="mt-0">
+            <PipelineView
+              lanes={lanes}
+              pipelineDetails={pipelineDetails}
+              pipelineId={params.pipelineId}
+              subaccountId={params.subAccountId}
+              updateLanesOrder={updateLanesOrder}
+              updateTicketsOrder={updateTicketsOrder}
+            />
+          </TabsContent>
+          <TabsContent value="settings" className="mt-0 max-w-2xl">
+            <PipelineSettings
+              pipelineId={params.pipelineId}
+              pipelines={pipelines}
+              subaccountId={params.subAccountId}
+            />
+          </TabsContent>
+        </Tabs>
+      </PageContainer>
+    </BlurPage>
   );
 };
 

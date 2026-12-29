@@ -135,14 +135,26 @@ const PipelineView = ({
 
   return (
     <DragDropContext onDragEnd={onDragEnd}>
-      <div className="bg-white/60 dark:bg-background/60 rounded-xl p-4 use-automation-zoom-in">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl">{pipelineDetails?.name}</h1>
-          <Button className="flex items-center gap-4" onClick={handleAddLane}>
-            <Plus size={15} />
-            Create Lane
+      <div className="space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-lg font-semibold tracking-tight text-foreground">
+              {pipelineDetails?.name}
+            </h1>
+            <span className="rounded-full border border-border/60 bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+              {allLanes.length} {allLanes.length === 1 ? "lane" : "lanes"}
+            </span>
+          </div>
+          <Button
+            size="sm"
+            className="h-8 w-fit gap-1.5 px-3 text-xs"
+            onClick={handleAddLane}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New Lane
           </Button>
         </div>
+
         <Droppable
           droppableId="lanes"
           type="lane"
@@ -151,37 +163,45 @@ const PipelineView = ({
         >
           {(provided) => (
             <div
-              className="flex items-center gap-x-2 overflow-hidden  "
+              className="flex items-start gap-4 overflow-x-auto pb-4"
               {...provided.droppableProps}
               ref={provided.innerRef}
             >
-              <div className="flex mt-4">
-                {allLanes.map((lane, index) => (
-                  <PipelineLane
-                    allTickets={allTickets}
-                    setAllTickets={setAllTickets}
-                    subaccountId={subaccountId}
-                    pipelineId={pipelineId}
-                    tickets={lane.Tickets}
-                    laneDetails={lane}
-                    index={index}
-                    key={lane.id}
-                  />
-                ))}
-                {provided.placeholder}
-              </div>
+              {allLanes.map((lane, index) => (
+                <PipelineLane
+                  allTickets={allTickets}
+                  setAllTickets={setAllTickets}
+                  subaccountId={subaccountId}
+                  pipelineId={pipelineId}
+                  tickets={lane.Tickets}
+                  laneDetails={lane}
+                  index={index}
+                  key={lane.id}
+                />
+              ))}
+              {provided.placeholder}
             </div>
           )}
         </Droppable>
-        {allLanes.length == 0 && (
-          <div className="flex items-center justify-center w-full flex-col">
-            <div className="opacity-100">
-              <Flag
-                width="100%"
-                height="100%"
-                className="text-muted-foreground"
-              />
+
+        {allLanes.length === 0 && (
+          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/70 bg-card/40 px-6 py-16 text-center">
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-border/60 bg-muted/40 text-muted-foreground">
+              <Flag className="h-5 w-5" />
             </div>
+            <p className="text-sm font-medium text-foreground">No lanes yet</p>
+            <p className="mt-1 max-w-sm text-xs text-muted-foreground">
+              Create your first lane to start organizing deals and tickets on
+              this board.
+            </p>
+            <Button
+              size="sm"
+              className="mt-4 h-8 gap-1.5 px-3 text-xs"
+              onClick={handleAddLane}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              New Lane
+            </Button>
           </div>
         )}
       </div>
