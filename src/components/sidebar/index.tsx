@@ -21,7 +21,7 @@ const Sidebar = async ({ id, type }: Props) => {
   const isWhiteLabeledAgency = user.Agency.whiteLabel;
   if (!details) return null;
 
-  let sideBarLogo = user.Agency.agencyLogo || "/assets/plura-logo.svg";
+  let sideBarLogo = user.Agency.agencyLogo || "/assets/projex-logo.svg";
 
   if (!isWhiteLabeledAgency && type === "subaccount") {
     sideBarLogo =

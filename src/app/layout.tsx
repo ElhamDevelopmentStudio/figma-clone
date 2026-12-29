@@ -22,6 +22,11 @@ export const metadata: Metadata = {
   title: "Projex — Agency Operating System",
   description:
     "Multi-tenant agency operating system for client workspaces, funnels, pipelines, and Stripe billing.",
+  icons: {
+    icon: "/icon.svg",
+    shortcut: "/icon.svg",
+    apple: "/icon.svg",
+  },
 };
 
 export default function RootLayout({

@@ -17,7 +17,7 @@ export function constructMetadata({
   title = "Projex - run your agency",
   description = "Project - run your agency in just one place",
   image = "/assets/preview.png",
-  icons = "/assets/plura-logo.svg",
+  icons = "/icon.svg",
   noIndex = false,
 }: {
   title?: string;
