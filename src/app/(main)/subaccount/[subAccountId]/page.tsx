@@ -34,13 +34,14 @@ import Link from "next/link";
 import React from "react";
 
 type Props = {
-  params: { subAccountId: string };
-  searchParams: {
+  params: Promise<{ subAccountId: string }>;
+  searchParams: Promise<{
     code: string;
-  };
+  }>;
 };
 
-const SubaccountPageId = async ({ params, searchParams }: Props) => {
+const SubaccountPageId = async (props: Props) => {
+  const params = await props.params;
   let currency = "USD";
   let sessions;
   let totalClosedSessions;

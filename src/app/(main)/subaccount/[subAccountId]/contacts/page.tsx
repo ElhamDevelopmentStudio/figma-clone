@@ -17,10 +17,11 @@ import CreateContactButton from "./_components/CreateContactButton";
 import { constructMetadata } from "@/lib/utils";
 
 type Props = {
-  params: { subAccountId: string };
+  params: Promise<{ subAccountId: string }>;
 };
 
-const ContactPage = async ({ params }: Props) => {
+const ContactPage = async (props: Props) => {
+  const params = await props.params;
   type subAccountWithContacts = SubAccount & {
     Contact: (Contact & { Ticket: Ticket[] })[];
   };

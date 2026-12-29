@@ -18,12 +18,13 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 type Props = {
-  params: {
+  params: Promise<{
     agencyId: string;
-  };
+  }>;
 };
 
-const BillingPage = async ({ params }: Props) => {
+const BillingPage = async (props: Props) => {
+  const params = await props.params;
   // WIP: Create the addOn Products
   const addOns = await stripe.products.list({
     ids: addOnProducts.map((product) => product.id),

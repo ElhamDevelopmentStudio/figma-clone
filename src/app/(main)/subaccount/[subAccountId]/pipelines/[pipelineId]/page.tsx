@@ -15,10 +15,11 @@ import PipelineView from "../_components/PipelineView";
 import { constructMetadata } from "@/lib/utils";
 
 type Props = {
-  params: { subAccountId: string; pipelineId: string };
+  params: Promise<{ subAccountId: string; pipelineId: string }>;
 };
 
-const PipelinesIdPage = async ({ params }: Props) => {
+const PipelinesIdPage = async (props: Props) => {
+  const params = await props.params;
   const pipelineDetails = await getPipelineDetails(params.pipelineId);
   if (!pipelineDetails)
     return redirect(`/subaccount/${params.subAccountId}/pipelines`);

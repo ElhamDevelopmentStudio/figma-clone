@@ -16,14 +16,16 @@ import Link from "next/link";
 import React from "react";
 
 type Props = {
-  searchParams: {
+  searchParams: Promise<{
     state: string;
     code: string;
-  };
-  params: { subAccountId: string };
+  }>;
+  params: Promise<{ subAccountId: string }>;
 };
 
-const LaunchPad = async ({ params, searchParams }: Props) => {
+const LaunchPad = async (props: Props) => {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const subaccountDetails = await db.subAccount.findUnique({
     where: {
       id: params.subAccountId,

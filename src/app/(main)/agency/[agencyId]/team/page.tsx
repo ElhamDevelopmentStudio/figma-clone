@@ -8,10 +8,11 @@ import SendInvitation from "@/components/forms/SendInvitation";
 import { constructMetadata } from "@/lib/utils";
 
 type Props = {
-  params: { agencyId: string };
+  params: Promise<{ agencyId: string }>;
 };
 
-const TeamPage = async ({ params }: Props) => {
+const TeamPage = async (props: Props) => {
+  const params = await props.params;
   const authUser = await currentUser();
   const teamMembers = await db.user.findMany({
     where: {

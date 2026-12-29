@@ -9,13 +9,14 @@ import FunnelSteps from "./_components/FunnelSteps";
 import { constructMetadata } from "@/lib/utils";
 
 type Props = {
-  params: {
+  params: Promise<{
     funnelId: string;
     subAccountId: string;
-  };
+  }>;
 };
 
-const FunnelIdPage = async ({ params }: Props) => {
+const FunnelIdPage = async (props: Props) => {
+  const params = await props.params;
   const funnelPages = await getFunnel(params.funnelId);
 
   if (!funnelPages)

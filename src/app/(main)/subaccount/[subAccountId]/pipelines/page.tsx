@@ -4,10 +4,11 @@ import { redirect } from "next/navigation";
 import React from "react";
 
 type Props = {
-  params: { subAccountId: string };
+  params: Promise<{ subAccountId: string }>;
 };
 
-const Pipelines = async ({ params }: Props) => {
+const Pipelines = async (props: Props) => {
+  const params = await props.params;
   const pipelineExists = await db.pipeline.findFirst({
     where: { subAccountId: params.subAccountId },
   });

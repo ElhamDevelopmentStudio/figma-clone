@@ -7,7 +7,8 @@ import FunnelForm from "@/components/forms/FunnelForm";
 import BlurPage from "@/components/global/BlurPage";
 import { constructMetadata } from "@/lib/utils";
 
-const Funnels = async ({ params }: { params: { subAccountId: string } }) => {
+const Funnels = async (props: { params: Promise<{ subAccountId: string }> }) => {
+  const params = await props.params;
   const funnels = await getFunnels(params.subAccountId);
   if (!funnels) return null;
 

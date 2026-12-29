@@ -170,7 +170,7 @@ export const verifyAndAcceptInvitation = async () => {
     });
 
     if (userDetails) {
-      await clerkClient.users.updateUserMetadata(user.id, {
+      await (await clerkClient()).users.updateUserMetadata(user.id, {
         privateMetadata: {
           role: userDetails.role || "SUBACCOUNT_USER",
         },
@@ -234,7 +234,7 @@ export const initUser = async (newUser: Partial<User>) => {
     },
   });
 
-  await clerkClient.users.updateUserMetadata(user.id, {
+  await (await clerkClient()).users.updateUserMetadata(user.id, {
     privateMetadata: { role: newUser.role || "SUBACCOUNT_USER" },
   });
 
@@ -405,7 +405,7 @@ export const updateUser = async (user: Partial<User>) => {
     data: { ...user },
   });
 
-  await clerkClient.users.updateUserMetadata(response.id, {
+  await (await clerkClient()).users.updateUserMetadata(response.id, {
     privateMetadata: {
       role: user.role || "SUBACCOUNT_USER",
     },
@@ -453,7 +453,7 @@ export const deletedSubAccount = async (subAccountId: string) => {
 };
 
 export const deleteUser = async (userId: string) => {
-  await clerkClient.users.updateUserMetadata(userId, {
+  await (await clerkClient()).users.updateUserMetadata(userId, {
     privateMetadata: {
       role: undefined,
     },
@@ -495,7 +495,7 @@ export const sendInvitation = async (
   });
 
   try {
-    const invitation = await clerkClient.invitations.createInvitation({
+    const invitation = await (await clerkClient()).invitations.createInvitation({
       emailAddress: email,
       redirectUrl: process.env.NEXT_PUBLIC_URL,
       publicMetadata: {

@@ -7,14 +7,15 @@ import FunnelEditorSidebar from "./_components/funnel-editor-sidebar";
 import FunnelEditor from "./_components/funnel-editor";
 
 type Props = {
-  params: {
+  params: Promise<{
     subAccountId: string;
     funnelId: string;
     funnelPageId: string;
-  };
+  }>;
 };
 
-const EditorPage = async ({ params }: Props) => {
+const EditorPage = async (props: Props) => {
+  const params = await props.params;
   const funnelPageDetails = await db.funnelPage.findFirst({
     where: { id: params.funnelPageId },
   });

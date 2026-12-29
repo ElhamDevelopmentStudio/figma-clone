@@ -28,12 +28,13 @@ import CreateSubAccount from "./_components/CreateSubAccount";
 import { constructMetadata } from "@/lib/utils";
 
 type Props = {
-  params: {
+  params: Promise<{
     agencyId: string;
-  };
+  }>;
 };
 
-const AllSubaccountPage = async ({ params }: Props) => {
+const AllSubaccountPage = async (props: Props) => {
+  const params = await props.params;
   const user = await getAuthUserDetails();
 
   const subscription = getActiveProductsWithPrice(params.agencyId);

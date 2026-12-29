@@ -5,10 +5,11 @@ import { constructMetadata } from "@/lib/utils";
 import React from "react";
 
 type Props = {
-  params: { subAccountId: string };
+  params: Promise<{ subAccountId: string }>;
 };
 
-const MediaPage = async ({ params }: Props) => {
+const MediaPage = async (props: Props) => {
+  const params = await props.params;
   const data = await getMedia(params.subAccountId);
   return (
     <BlurPage>

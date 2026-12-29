@@ -5,7 +5,8 @@ import { notFound } from "next/navigation";
 import React from "react";
 import FunnelEditor from "../(main)/subaccount/[subAccountId]/funnels/[funnelId]/editor/[funnelPageId]/_components/funnel-editor";
 
-const Page = async ({ params }: { params: { domain: string } }) => {
+const Page = async (props: { params: Promise<{ domain: string }> }) => {
+  const params = await props.params;
   const domainData = await getDomainContent(params.domain.slice(0, -1));
   if (!domainData) return notFound();
 
