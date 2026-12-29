@@ -1,13 +1,7 @@
 "use client";
+
 import React, { useEffect } from "react";
 import { z } from "zod";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../ui/card";
 import {
   Form,
   FormControl,
@@ -19,9 +13,7 @@ import {
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Input } from "../ui/input";
-
 import { Button } from "../ui/button";
-import Loading from "../global/Loading";
 import { useToast } from "../ui/use-toast";
 import { FunnelPage } from "@prisma/client";
 import { FunnelPageSchema } from "@/lib/types";
@@ -33,19 +25,7 @@ import {
 } from "@/lib/queries";
 import { useRouter } from "next/navigation";
 import { v4 } from "uuid";
-import { CopyPlusIcon, Info, Loader2, Trash } from "lucide-react";
-import {
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "../ui/alert-dialog";
-import { Dialog, DialogPortal } from "../ui/dialog";
-import { Badge } from "../ui/badge";
+import { CopyPlus, Info, Loader2, Trash2 } from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
@@ -68,37 +48,41 @@ const CreateFunnelPage: React.FC<CreateFunnelPageProps> = ({
 }) => {
   const { toast } = useToast();
   const router = useRouter();
-  //ch
+
   const form = useForm<z.infer<typeof FunnelPageSchema>>({
     resolver: zodResolver(FunnelPageSchema),
     mode: "onChange",
     defaultValues: {
-      name: "",
-      pathName: "",
+      name: defaultData?.name || "",
+      pathName: defaultData?.pathName || "",
     },
   });
 
-  const isLoading = form.formState.isLoading;
+  const isSubmitting = form.formState.isSubmitting;
 
   useEffect(() => {
     if (defaultData) {
-      form.reset({ name: defaultData.name, pathName: defaultData.pathName });
+      form.reset({
+        name: defaultData.name,
+        pathName: defaultData.pathName,
+      });
     }
-  }, [defaultData]);
+  }, [defaultData, form]);
 
   const onSubmit = async (values: z.infer<typeof FunnelPageSchema>) => {
-    if (order !== 0 && !values.pathName)
+    if (order !== 0 && !values.pathName) {
       return form.setError("pathName", {
         message:
-          "Pages other than the first page in the funnel require a path name example 'secondstep'.",
+          "Pages other than the first step require a path name (e.g. 'checkout').",
       });
+    }
     try {
       const response = await upsertFunnelPage(
         subaccountId,
         {
           ...values,
           id: defaultData?.id || v4(),
-          order: defaultData?.order || order,
+          order: defaultData?.order ?? order,
           pathName: values.pathName || "",
         },
         funnelId
@@ -111,180 +95,186 @@ const CreateFunnelPage: React.FC<CreateFunnelPageProps> = ({
       });
 
       toast({
-        title: "Success",
-        description: "Saves Funnel Page Details",
+        title: "Saved",
+        description: "Funnel step details updated.",
       });
       router.refresh();
     } catch (error) {
       console.log(error);
       toast({
         variant: "destructive",
-        title: "Oppse!",
-        description: "Could Save Funnel Page Details",
+        title: "Error",
+        description: "Could not save funnel step details.",
       });
     }
   };
 
   const handleDelete = async () => {
-    const response = await deleteFunnelePage(defaultData!.id);
+    if (!defaultData?.id) return;
+    const response = await deleteFunnelePage(defaultData.id);
     await saveActivityLogsNotification({
       agencyId: undefined,
       description: `Deleted a funnel page | ${response?.name}`,
       subAccountId: subaccountId,
     });
     toast({
-      title: "Success",
-      description: "Funnel page has been deleted.",
+      title: "Deleted",
+      description: "Funnel step has been removed.",
+    });
+    router.refresh();
+  };
+
+  const handleDuplicate = async () => {
+    if (!defaultData) return;
+    const response = await getFunnels(subaccountId);
+    const lastFunnelPage = response.find(
+      (funnel) => funnel.id === funnelId
+    )?.FunnelPages.length;
+
+    await upsertFunnelPage(
+      subaccountId,
+      {
+        ...defaultData,
+        id: v4(),
+        order: lastFunnelPage ? lastFunnelPage : 0,
+        visits: 0,
+        name: `${defaultData.name} Copy`,
+        pathName: `${defaultData.pathName || "page"}-copy`,
+        content: defaultData.content,
+      },
+      funnelId
+    );
+    toast({
+      title: "Duplicated",
+      description: "Created a copy of this funnel step.",
     });
     router.refresh();
   };
 
   return (
     <TooltipProvider>
-      <Card>
-        <CardHeader>
-          <CardTitle>Funnel Page</CardTitle>
-          <CardDescription>
-            Funnel pages are flow in the order they are created by default. You
-            can move them around to change their order.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form
-              onSubmit={form.handleSubmit(onSubmit)}
-              className="flex flex-col gap-6"
-            >
+      <div className="space-y-4">
+        <div className="space-y-0.5">
+          <h3 className="text-sm font-semibold text-foreground">
+            Step Configuration
+          </h3>
+          <p className="text-xs text-muted-foreground">
+            Configure this step&apos;s display name and URL slug. Drag steps on
+            the left to change their sequence.
+          </p>
+        </div>
+
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <FormField
-                disabled={form.formState.isSubmitting}
+                disabled={isSubmitting}
                 control={form.control}
                 name="name"
                 render={({ field }) => (
-                  <FormItem className="flex-1">
-                    <FormLabel>Name</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Name" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                // disabled if it's the first page
-                disabled={form.formState.isSubmitting || order === 0}
-                control={form.control}
-                name="pathName"
-                render={({ field }) => (
-                  <FormItem className="flex-1">
-                    <FormLabel className="inline-flex items-center gap-2">
-                      Path Name
-                      {order === 0 && (
-                        <Badge
-                          variant="secondary"
-                          className="inline-flex gap-2 items-center"
-                        >
-                          Default
-                          <Tooltip>
-                            <TooltipTrigger>
-                              <Info className="w-3 h-3 cursor-default" />
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              This is default path name for this funnel
-                            </TooltipContent>
-                          </Tooltip>
-                        </Badge>
-                      )}
+                  <FormItem>
+                    <FormLabel className="text-xs font-medium text-foreground">
+                      Page Name
                     </FormLabel>
                     <FormControl>
                       <Input
-                        placeholder="Path for the page"
+                        placeholder="e.g. Landing Page"
+                        className="h-9 text-xs border-border/70 bg-card/70"
                         {...field}
-                        value={field.value?.toLowerCase()}
                       />
                     </FormControl>
-                    <FormMessage />
+                    <FormMessage className="text-xs" />
                   </FormItem>
                 )}
               />
-              <div className="flex justify-end w-full items-center gap-2">
+
+              <FormField
+                disabled={isSubmitting || order === 0}
+                control={form.control}
+                name="pathName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="inline-flex items-center gap-2 text-xs font-medium text-foreground">
+                      URL Path
+                      {order === 0 && (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-medium text-primary cursor-default">
+                              Root /
+                              <Info className="h-2.5 w-2.5" />
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            Step 01 always serves at the funnel&apos;s root path.
+                          </TooltipContent>
+                        </Tooltip>
+                      )}
+                    </FormLabel>
+                    <FormControl>
+                      <div className="relative">
+                        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-xs text-muted-foreground">
+                          /
+                        </span>
+                        <Input
+                          placeholder={order === 0 ? "" : "about"}
+                          className="h-9 pl-6 font-mono text-xs border-border/70 bg-card/70"
+                          {...field}
+                          value={field.value?.toLowerCase() ?? ""}
+                        />
+                      </div>
+                    </FormControl>
+                    <FormMessage className="text-xs" />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4">
+              <div className="flex items-center gap-2">
                 {defaultData?.id && (
                   <>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="outline"
-                          className="border-destructive text-destructive hover:bg-destructive"
-                          disabled={isLoading}
-                          type="button"
-                          size="icon"
-                          onClick={handleDelete}
-                        >
-                          {isLoading ? (
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                          ) : (
-                            <Trash className="w-4 h-4" />
-                          )}
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Delete Funnel Page</TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          disabled={form.formState.isSubmitting}
-                          type="button"
-                          onClick={async () => {
-                            const response = await getFunnels(subaccountId);
-                            const lastFunnelPage = response.find(
-                              (funnel) => funnel.id === funnelId
-                            )?.FunnelPages.length;
-
-                            await upsertFunnelPage(
-                              subaccountId,
-                              {
-                                ...defaultData,
-                                id: v4(),
-                                order: lastFunnelPage ? lastFunnelPage : 0,
-                                visits: 0,
-                                name: `${defaultData.name} Copy`,
-                                pathName: `${defaultData.pathName}copy`,
-                                content: defaultData.content,
-                              },
-                              funnelId
-                            );
-                            toast({
-                              title: "Success",
-                              description: "Saves Funnel Page Details",
-                            });
-                            router.refresh();
-                          }}
-                        >
-                          {isLoading ? (
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                          ) : (
-                            <CopyPlusIcon className="w-4 h-4" />
-                          )}
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>Duplicate Funnel Page</TooltipContent>
-                    </Tooltip>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={handleDelete}
+                      className="h-8 gap-1.5 px-2.5 text-xs text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={handleDuplicate}
+                      className="h-8 gap-1.5 px-2.5 text-xs border-border/70"
+                    >
+                      <CopyPlus className="h-3.5 w-3.5" />
+                      Duplicate
+                    </Button>
                   </>
                 )}
-                <Button
-                  className="w-22 self-end"
-                  disabled={form.formState.isSubmitting}
-                  isLoading={isLoading}
-                  type="submit"
-                >
-                  Save page
-                </Button>
               </div>
-            </form>
-          </Form>
-        </CardContent>
-      </Card>
+
+              <Button
+                size="sm"
+                className="h-8 px-4 text-xs"
+                disabled={isSubmitting}
+                type="submit"
+              >
+                {isSubmitting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  "Save Changes"
+                )}
+              </Button>
+            </div>
+          </form>
+        </Form>
+      </div>
     </TooltipProvider>
   );
 };

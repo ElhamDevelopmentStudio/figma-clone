@@ -1,12 +1,9 @@
 import { getFunnels } from "@/lib/queries";
 import React from "react";
-import FunnelsDataTable from "./DataTable";
-import { Plus } from "lucide-react";
-import { columns } from "./Columns";
-import FunnelForm from "@/components/forms/FunnelForm";
 import BlurPage from "@/components/global/BlurPage";
 import { PageContainer, PageHeader } from "@/components/global/PageHeader";
 import { constructMetadata } from "@/lib/utils";
+import FunnelsGallery from "./_components/FunnelsGallery";
 
 const Funnels = async (props: {
   params: Promise<{ subAccountId: string }>;
@@ -20,20 +17,9 @@ const Funnels = async (props: {
       <PageContainer className="pb-12">
         <PageHeader
           title="Funnels"
-          description="Build, publish, and track high-converting multi-step websites and landing pages."
+          description="Build, publish, and track high-converting multi-step websites and checkout flows."
         />
-        <FunnelsDataTable
-          actionButtonText={
-            <>
-              <Plus className="h-3.5 w-3.5" />
-              New Funnel
-            </>
-          }
-          modalChildren={<FunnelForm subAccountId={params.subAccountId} />}
-          filterValue="name"
-          columns={columns}
-          data={funnels}
-        />
+        <FunnelsGallery funnels={funnels} subAccountId={params.subAccountId} />
       </PageContainer>
     </BlurPage>
   );

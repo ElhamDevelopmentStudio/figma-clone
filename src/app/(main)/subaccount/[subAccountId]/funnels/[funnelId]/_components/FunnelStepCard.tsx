@@ -3,11 +3,8 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { Draggable } from "react-beautiful-dnd";
-import { ArrowDown, LayoutGrid } from "lucide-react";
+import { GripVertical } from "lucide-react";
 import { type FunnelPage } from "@prisma/client";
-
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 interface FunnelStepCardProps {
@@ -21,53 +18,63 @@ const FunnelStepCard: React.FC<FunnelStepCardProps> = ({
   funnelPage,
   index,
 }) => {
-  let portal = document.getElementById("blur-page");
+  const portal =
+    typeof document !== "undefined"
+      ? document.getElementById("blur-page")
+      : null;
+
+  const stepNumber = String(index + 1).padStart(2, "0");
 
   return (
     <Draggable draggableId={funnelPage.id.toString()} index={index}>
       {(provided, snapshot) => {
-        if (snapshot.isDragging) {
-          const offset = { x: 300 };
-          // @ts-ignore
-          const x = provided.draggableProps.style?.left - offset.x;
-          // @ts-ignore
-          provided.draggableProps.style = {
-            ...provided.draggableProps.style,
-            left: x,
-          };
-        }
-
         const component = (
-          <Card
-            className={cn("p-0 relative cursor-grab my-2 rounded-sm", {
-              "border-primary": activePage,
-            })}
+          <div
+            ref={provided.innerRef}
             {...provided.draggableProps}
             {...provided.dragHandleProps}
-            ref={provided.innerRef}
-          >
-            <CardContent className="p-0 flex items-center gap-4 flex-row">
-              <div className="h-14 w-14 bg-muted rounded-ss-sm rounded-es-sm flex items-center justify-center">
-                <LayoutGrid />
-                {funnelPage.order && (
-                  <ArrowDown className="w-5 h-5 absolute -bottom-2 text-primary" />
-                )}
-              </div>
-              {funnelPage.name}
-            </CardContent>
-            {funnelPage.order === 0 && (
-              <Badge className="absolute top-2 right-2" variant="secondary">
-                Default
-              </Badge>
+            className={cn(
+              "group relative flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-3 py-3 transition-all duration-150",
+              activePage
+                ? "border-primary/60 bg-primary/[0.06] shadow-sm"
+                : "border-border/70 bg-card/70 hover:border-border hover:bg-muted/30",
+              snapshot.isDragging && "shadow-xl ring-1 ring-primary/40"
             )}
-          </Card>
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <GripVertical className="h-3.5 w-3.5 shrink-0 cursor-grab text-muted-foreground/50 transition-colors group-hover:text-muted-foreground" />
+              <span
+                className={cn(
+                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border font-mono text-[11px] font-semibold tabular-nums",
+                  activePage
+                    ? "border-primary/40 bg-primary/15 text-primary"
+                    : "border-border/70 bg-background text-muted-foreground"
+                )}
+              >
+                {stepNumber}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[13px] font-medium text-foreground">
+                  {funnelPage.name}
+                </p>
+                <p className="truncate font-mono text-[11px] text-muted-foreground">
+                  /{funnelPage.pathName || ""}
+                </p>
+              </div>
+            </div>
+
+            {index === 0 && (
+              <span className="shrink-0 rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-medium text-primary">
+                Default
+              </span>
+            )}
+          </div>
         );
 
         if (!portal) return component;
         if (snapshot.isDragging) {
           return createPortal(component, portal);
         }
-
         return component;
       }}
     </Draggable>
