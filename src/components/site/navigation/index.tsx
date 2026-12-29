@@ -1,6 +1,7 @@
 "use client";
 
 import { ModeToggle } from "@/components/global/mode-toggle";
+import { ProjexLogo } from "@/components/global/ProjexLogo";
 import { UserButton, useUser } from "@clerk/nextjs";
 import Link from "next/link";
 import React from "react";
@@ -11,13 +12,8 @@ const Navigation = () => {
   return (
     <header className="sticky top-0 z-30 w-full border-b border-border/80 bg-background/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
-        <Link href="/site" className="flex items-center gap-2.5">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
-            P
-          </span>
-          <span className="text-[15.5px] font-semibold tracking-tight text-foreground">
-            Projex
-          </span>
+        <Link href="/site" className="flex items-center">
+          <ProjexLogo size={28} />
         </Link>
 
         <nav className="hidden md:flex items-center gap-8 text-[13.5px] font-medium text-muted-foreground">

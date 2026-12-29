@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, Check } from "lucide-react";
+import { ProjexLogo } from "@/components/global/ProjexLogo";
 import { pricingCards } from "@/lib/constants";
 import { cn, constructMetadata } from "@/lib/utils";
 
@@ -68,7 +69,7 @@ const HomePage: React.FC = () => {
           <div className="mt-14 sm:mt-16">
             <div className="overflow-hidden rounded-2xl border border-border/90 bg-card p-1.5 shadow-2xl shadow-black/25">
               <Image
-                src="/assets/preview.png"
+                src="/assets/showcase-dashboard.png"
                 alt="Projex agency command center showing Northstar Digital client workspaces and metrics"
                 width={2880}
                 height={1800}
@@ -115,7 +116,7 @@ const HomePage: React.FC = () => {
           <div className="lg:col-span-7">
             <div className="overflow-hidden rounded-2xl border border-border/90 bg-card p-1.5 shadow-xl shadow-black/20">
               <Image
-                src="/assets/webBuilder.png"
+                src="/assets/showcase-builder.png"
                 alt="Projex 3-pane visual funnel and page builder studio"
                 width={2880}
                 height={1800}
@@ -135,7 +136,7 @@ const HomePage: React.FC = () => {
           <div className="order-2 lg:order-1 lg:col-span-7">
             <div className="overflow-hidden rounded-2xl border border-border/90 bg-card p-1.5 shadow-xl shadow-black/20">
               <Image
-                src="/assets/Pipeline.png"
+                src="/assets/showcase-pipeline.png"
                 alt="Projex Kanban deal pipeline board showing lanes, deal values, and tags"
                 width={2880}
                 height={1800}
@@ -349,10 +350,7 @@ const HomePage: React.FC = () => {
       <footer className="bg-background py-10 text-[13.5px] text-muted-foreground">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-5 sm:flex-row sm:items-center sm:px-8">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-primary text-[11px] font-bold text-primary-foreground">
-              P
-            </span>
-            <span className="font-semibold text-foreground">Projex</span>
+            <ProjexLogo size={24} />
             <span>&copy; {new Date().getFullYear()}</span>
           </div>
           <div className="flex flex-wrap items-center gap-6">
