@@ -5,6 +5,8 @@ import { ThemeProvider } from "@/providers/theme-provider";
 import ModalProvider from "@/providers/ModalProvider";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "sonner";
+import { NavigationProgress } from "@/components/global/NavigationProgress";
+import { Suspense } from "react";
 
 const geistSans = Geist({
   subsets: ["latin"],
@@ -40,6 +42,9 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
+          <Suspense fallback={null}>
+            <NavigationProgress />
+          </Suspense>
           <ModalProvider>
             {children}
             <Toaster />

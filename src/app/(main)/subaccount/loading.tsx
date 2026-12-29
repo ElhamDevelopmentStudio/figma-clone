@@ -1,12 +1,10 @@
-import Loading from "@/components/global/Loading";
+import { WorkspacePageSkeleton } from "@/components/global/WorkspacePageSkeleton";
 import React from "react";
 
-const LoadingAgencyPage = () => {
+export default function LoadingSubaccountPage() {
   return (
-    <div className="h-screen w-screen flex justify-center items-center">
-      <Loading></Loading>
+    <div className="h-screen w-screen bg-background">
+      <WorkspacePageSkeleton />
     </div>
   );
-};
-
-export default LoadingAgencyPage;
+}

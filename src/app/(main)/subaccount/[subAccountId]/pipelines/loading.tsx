@@ -1,14 +1,6 @@
-import LoadingPage from "@/components/global/LoadingPage";
+import { WorkspacePageSkeleton } from "@/components/global/WorkspacePageSkeleton";
 import React from "react";
 
-type Props = {};
-
-const LoadingPipeline = (props: Props) => {
-  return (
-    <div className="-mt-8 h-screen">
-      <LoadingPage />
-    </div>
-  );
-};
-
-export default LoadingPipeline;
+export default function LoadingPipeline() {
+  return <WorkspacePageSkeleton />;
+}
