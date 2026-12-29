@@ -1,6 +1,10 @@
 import BlurPage from "@/components/global/BlurPage";
 import InfoBar from "@/components/global/InfoBar";
 import Sidebar from "@/components/sidebar";
+import {
+  AppShellMain,
+  SidebarProvider,
+} from "@/components/sidebar/SidebarProvider";
 import Unauthorized from "@/components/unauthorized.tsx";
 import {
   getNotificationAndUser,
@@ -12,10 +16,16 @@ import React from "react";
 
 type Props = {
   children: React.ReactNode;
-  params: { agencyId: string };
+  params: Promise<{ agencyId: string }>;
 };
 
-const layout = async ({ children, params }: Props) => {
+const layout = async (props: Props) => {
+  const params = await props.params;
+
+  const {
+    children
+  } = props;
+
   const agencyId = await verifyAndAcceptInvitation();
   const user = await currentUser();
 
@@ -38,15 +48,17 @@ const layout = async ({ children, params }: Props) => {
   if (notifications) allNoti = notifications;
 
   return (
-    <div className="h-screen overflow-hidden">
-      <Sidebar id={params.agencyId} type="agency" />
-      <div className="md:pl-[300px]">
-        <InfoBar notifications={allNoti} role={allNoti.User?.role} />
-        <div className="relative">
-          <BlurPage>{children}</BlurPage>
-        </div>
+    <SidebarProvider>
+      <div className="h-screen overflow-hidden">
+        <Sidebar id={params.agencyId} type="agency" />
+        <AppShellMain>
+          <InfoBar notifications={allNoti} role={allNoti.User?.role} />
+          <div className="relative h-full">
+            <BlurPage>{children}</BlurPage>
+          </div>
+        </AppShellMain>
       </div>
-    </div>
+    </SidebarProvider>
   );
 };
 

@@ -9,14 +9,24 @@ import { redirect } from "next/navigation";
 import React from "react";
 import InfoBar from "@/components/global/InfoBar";
 import Sidebar from "@/components/sidebar";
+import {
+  AppShellMain,
+  SidebarProvider,
+} from "@/components/sidebar/SidebarProvider";
 import { Role } from "@prisma/client";
 
 type Props = {
   children: React.ReactNode;
-  params: { subAccountId: string };
+  params: Promise<{ subAccountId: string }>;
 };
 
-const SubAccountLayout = async ({ children, params }: Props) => {
+const SubAccountLayout = async (props: Props) => {
+  const params = await props.params;
+
+  const {
+    children
+  } = props;
+
   const agencyId = await verifyAndAcceptInvitation();
   if (agencyId) <Unauthorized />;
 
@@ -56,18 +66,19 @@ const SubAccountLayout = async ({ children, params }: Props) => {
   }
 
   return (
-    <div className="h-screen overflow-hidden">
-      <Sidebar id={params.subAccountId} type="subaccount" />
-
-      <div className="md:pl-[300px]">
-        <InfoBar
-          notifications={notifications}
-          role={user.privateMetadata.role as Role}
-          subAccountId={params.subAccountId as string}
-        />
-        <div className="relative">{children}</div>
+    <SidebarProvider>
+      <div className="h-screen overflow-hidden">
+        <Sidebar id={params.subAccountId} type="subaccount" />
+        <AppShellMain>
+          <InfoBar
+            notifications={notifications}
+            role={user.privateMetadata.role as Role}
+            subAccountId={params.subAccountId as string}
+          />
+          <div className="relative h-full">{children}</div>
+        </AppShellMain>
       </div>
-    </div>
+    </SidebarProvider>
   );
 };
 
