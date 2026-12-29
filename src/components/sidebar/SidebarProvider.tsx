@@ -19,6 +19,8 @@ type SidebarContextValue = {
   toggleCollapse: () => void;
   isMobileOpen: boolean;
   setMobileOpen: (open: boolean) => void;
+  isCommandOpen: boolean;
+  setCommandOpen: (open: boolean) => void;
 };
 
 const SidebarContext = createContext<SidebarContextValue | null>(null);
@@ -26,9 +28,9 @@ const SidebarContext = createContext<SidebarContextValue | null>(null);
 export function SidebarProvider({ children }: { children: React.ReactNode }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [isCommandOpen, setCommandOpen] = useState(false);
   const pathname = usePathname();
 
-  // Restore saved collapse preference after mount (SSR-safe)
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
@@ -36,7 +38,7 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
         setIsCollapsed(true);
       }
     } catch {
-      // Ignore storage errors in restricted environments
+      // Ignore storage errors
     }
   }, []);
 
@@ -61,15 +63,19 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  // Close mobile drawer automatically on route change
   useEffect(() => {
     setIsMobileOpen(false);
   }, [pathname]);
 
-  // Cmd/Ctrl + B shortcut to toggle sidebar
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "b") {
+      const key = event.key.toLowerCase();
+      if ((event.metaKey || event.ctrlKey) && key === "k") {
+        event.preventDefault();
+        setCommandOpen((prev) => !prev);
+        return;
+      }
+      if ((event.metaKey || event.ctrlKey) && key === "b") {
         const target = event.target as HTMLElement | null;
         if (
           target &&
@@ -95,6 +101,8 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
         toggleCollapse,
         isMobileOpen,
         setMobileOpen: setIsMobileOpen,
+        isCommandOpen,
+        setCommandOpen,
       }}
     >
       <TooltipProvider delayDuration={120}>{children}</TooltipProvider>
@@ -121,12 +129,14 @@ export function AppShellMain({
   return (
     <div
       className={cn(
-        "h-full transition-[padding-left] duration-200 ease-out",
-        isCollapsed ? "md:pl-[64px]" : "md:pl-[256px]",
+        "h-screen bg-background transition-[padding-left] duration-200 ease-out md:p-2 md:pl-0",
+        isCollapsed ? "md:pl-[68px]" : "md:pl-[256px]",
         className
       )}
     >
-      {children}
+      <div className="relative flex h-full w-full flex-col overflow-hidden bg-card/70 md:rounded-2xl md:border md:border-border/80 md:shadow-[0_0_0_1px_rgba(255,255,255,0.02)]">
+        {children}
+      </div>
     </div>
   );
 }

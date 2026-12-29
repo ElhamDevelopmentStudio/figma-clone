@@ -53,7 +53,7 @@ const layout = async (props: Props) => {
         <Sidebar id={params.agencyId} type="agency" />
         <AppShellMain>
           <InfoBar notifications={allNoti} role={allNoti.User?.role} />
-          <div className="relative h-full">
+          <div className="relative flex-1 overflow-hidden">
             <BlurPage>{children}</BlurPage>
           </div>
         </AppShellMain>

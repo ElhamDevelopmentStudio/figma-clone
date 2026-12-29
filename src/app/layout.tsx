@@ -1,16 +1,25 @@
 import type { Metadata } from "next";
-import { DM_Sans } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/providers/theme-provider";
 import ModalProvider from "@/providers/ModalProvider";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "sonner";
 
-const font = DM_Sans({ subsets: ["latin"] });
+const geistSans = Geist({
+  subsets: ["latin"],
+  variable: "--font-geist-sans",
+});
+
+const geistMono = Geist_Mono({
+  subsets: ["latin"],
+  variable: "--font-geist-mono",
+});
 
 export const metadata: Metadata = {
-  title: "Projex",
-  description: "All in one agency solution.",
+  title: "Projex — Agency Operating System",
+  description:
+    "Multi-tenant agency operating system for client workspaces, funnels, pipelines, and Stripe billing.",
 };
 
 export default function RootLayout({
@@ -19,11 +28,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={font.className}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable}`}
+    >
+      <body className="font-sans">
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
+          defaultTheme="dark"
           enableSystem
           disableTransitionOnChange
         >
@@ -31,7 +44,7 @@ export default function RootLayout({
             {children}
             <Toaster />
           </ModalProvider>
-          <SonnerToaster position="bottom-left" theme="system" />
+          <SonnerToaster position="bottom-right" theme="system" />
         </ThemeProvider>
       </body>
     </html>

@@ -75,7 +75,7 @@ const SubAccountLayout = async (props: Props) => {
             role={user.privateMetadata.role as Role}
             subAccountId={params.subAccountId as string}
           />
-          <div className="relative h-full">{children}</div>
+          <div className="relative flex-1 overflow-hidden">{children}</div>
         </AppShellMain>
       </div>
     </SidebarProvider>

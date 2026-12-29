@@ -69,6 +69,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { useModal } from "@/providers/ModalProvider";
 import CustomModal from "../global/CustomModal";
 import SubAccountDetails from "../forms/SubaccountDetails";
+import CommandPalette from "../global/CommandPalette";
 import { useSidebar } from "./SidebarProvider";
 
 type SidebarItem = AgencySidebarOption | SubAccountSidebarOption;
@@ -623,11 +624,20 @@ const MenuOptions = ({
 
   return (
     <>
-      {/* Desktop Linear-style Sidebar */}
+      <CommandPalette
+        type={type}
+        sidebarOpt={sidebarOpt}
+        subAccounts={subAccounts}
+        agency={user?.Agency}
+        canManageAgency={isAgencyAdminOrOwner}
+        onCreateSubaccount={handleCreateSubaccount}
+      />
+
+      {/* Desktop Obsidian Rail */}
       <aside
         className={cn(
-          "hidden md:flex fixed inset-y-0 left-0 z-30 flex-col border-r border-border/60 bg-card/95 backdrop-blur-xl select-none transition-[width] duration-200 ease-out",
-          isCollapsed ? "w-[64px]" : "w-[256px]"
+          "hidden md:flex fixed inset-y-0 left-0 z-30 flex-col bg-background select-none transition-[width] duration-200 ease-out",
+          isCollapsed ? "w-[68px]" : "w-[256px]"
         )}
       >
         {renderSidebarBody(isCollapsed, false)}
@@ -638,7 +648,7 @@ const MenuOptions = ({
         <SheetContent
           side="left"
           showX={false}
-          className="w-[272px] p-0 border-r border-border/60 bg-card/95 backdrop-blur-xl md:hidden"
+          className="w-[272px] p-0 border-r border-border/70 bg-background md:hidden"
         >
           <SheetTitle className="sr-only">Workspace navigation</SheetTitle>
           {renderSidebarBody(false, true)}

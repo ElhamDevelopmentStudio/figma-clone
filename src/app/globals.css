@@ -4,7 +4,7 @@
 
 html,
 body {
-  height: 100vh;
+  height: 100%;
 }
 
 *,
@@ -14,83 +14,80 @@ body {
 }
 
 ::-webkit-scrollbar {
-  display: none;
+  width: 6px;
+  height: 6px;
 }
 
-/* 
-R (0)
-G (110)
-B (255 */
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 9999px;
+}
 
 @layer base {
   :root {
-    --background: 216 100% 98.04%;
-    --foreground: 213.6 100% 4.9%;
+    --background: 0 0% 98.5%;
+    --foreground: 240 10% 3.9%;
 
-    --primary: 214.12 100% 50%;
+    --primary: 160 84% 35%;
     --primary-foreground: 0 0% 100%;
 
-    --card: 216 100% 98.04%;
-    --card-foreground: 213.6 100% 4.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 3.9%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 213.6 100% 4.9%;
+    --popover-foreground: 240 10% 3.9%;
 
-    --secondary: 214.74 100% 92.55%;
-    --secondary-foreground: 216 100% 0.98%;
+    --secondary: 240 5% 94%;
+    --secondary-foreground: 240 10% 10%;
 
-    --muted: 213.6 100% 95.1%;
-    --muted-foreground: 0 0% 40%;
+    --muted: 240 5% 94%;
+    --muted-foreground: 240 4% 44%;
 
-    --accent: 213.6 100% 95.1%;
-    --accent-foreground: 214.12 100% 50%;
+    --accent: 160 40% 94%;
+    --accent-foreground: 160 84% 28%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
 
-    --border: 0 0% 90.2%;
-    --input: 0 0% 90.2%;
-    --ring: 214.12 100% 50%;
+    --border: 240 6% 89%;
+    --input: 240 6% 89%;
+    --ring: 160 84% 35%;
 
-    --radius: 0.5rem;
+    --radius: 0.625rem;
   }
 
   .dark {
-    /* Name: custom color palette
-       Author: Ilias Ism
-       URL: https://gradient.page */
+    --background: 240 10% 3.9%;
+    --foreground: 0 0% 96%;
 
-    /* CSS: .bg-gradient { background: var(--gradient) } */
-    --gradient: linear-gradient(to top left, #007adf, #00ecbc);
+    --card: 240 6% 6.5%;
+    --card-foreground: 0 0% 96%;
 
-    --background: 220 65% 3.52%;
-    --foreground: 220 10% 97.2%;
+    --popover: 240 6% 7.5%;
+    --popover-foreground: 0 0% 96%;
 
-    --muted: 220 50% 13.2%;
-    --muted-foreground: 220 10% 54.4%;
+    --primary: 158 64% 45%;
+    --primary-foreground: 240 10% 4%;
 
-    --popover: 220 45% 5.72%;
-    --popover-foreground: 220 10% 97.2%;
+    --secondary: 240 5% 13%;
+    --secondary-foreground: 0 0% 96%;
 
-    --card: 220 45% 5.72%;
-    --card-foreground: 220 10% 97.2%;
+    --muted: 240 5% 12%;
+    --muted-foreground: 240 5% 56%;
 
-    --border: 220 50% 13.2%;
-    --input: 220 50% 13.2%;
+    --accent: 240 5% 14%;
+    --accent-foreground: 0 0% 96%;
 
-    --primary: 220 100% 44%;
-    --primary-foreground: 220 10% 97.2%;
+    --destructive: 0 62% 45%;
+    --destructive-foreground: 0 0% 98%;
 
-    --secondary: 220 50% 13.2%;
-    --secondary-foreground: 220 10% 97.2%;
-
-    --accent: 220 50% 13.2%;
-    --accent-foreground: 220 10% 97.2%;
-
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 220 10% 97.2%;
-
-    --ring: 220 100% 44%;
+    --border: 240 4% 16%;
+    --input: 240 4% 16%;
+    --ring: 158 64% 45%;
   }
 }
 
@@ -99,27 +96,42 @@ B (255 */
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased selection:bg-primary/25 selection:text-foreground;
+    font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  }
+  code,
+  kbd,
+  pre,
+  .font-mono {
+    font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
   }
 }
 
-.dotPattern {
-  background-image: radial-gradient(rgb(35, 40, 68) 1px, transparent 1px);
-  background-size: 25px 25px;
+.obsidian-grid {
+  background-image: linear-gradient(
+      to right,
+      hsl(var(--border) / 0.35) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      hsl(var(--border) / 0.35) 1px,
+      transparent 1px
+    );
+  background-size: 48px 48px;
 }
 
 .use-automation-zoom-in {
-  animation: automation-zoom-in 0.5s;
+  animation: automation-zoom-in 0.35s ease-out;
 }
 
 @keyframes automation-zoom-in {
   0% {
     opacity: 0;
-    transform: scale(0.95);
+    transform: translateY(6px);
   }
-
   100% {
     opacity: 1;
-    transform: scale(1);
+    transform: translateY(0);
   }
 }
