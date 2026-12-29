@@ -2,83 +2,64 @@
 
 import React from "react";
 import Link from "next/link";
-import { Trash } from "lucide-react";
-
-import { Badge } from "@/components/ui/badge";
-
-import { type EditorElement } from "@/lib/types/editor";
+import { type EditorElement, useEditor } from "@/providers/editor/editor-provider";
 import { formatTextOnKeyboard } from "@/lib/editor/utils";
 import { cn } from "@/lib/utils";
-import { useEditor } from "@/providers/editor/editor-provider";
+import ElementToolbar from "./ElementToolbar";
 
 interface EditorLinkProps {
   element: EditorElement;
 }
 
 const LinkComponent: React.FC<EditorLinkProps> = ({ element }) => {
-  const { dispatch, state: editorState } = useEditor();
-  const { editor } = editorState;
+  const { dispatch, state } = useEditor();
+  const { editor } = state;
 
-  const handleOnClickBody = (e: React.MouseEvent) => {
+  const isEdit = !editor.liveMode && !editor.previewMode;
+  const isSelected = isEdit && editor.selectedElement.id === element.id;
+
+  const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!isEdit) return;
     dispatch({
       type: "CHANGE_CLICKED_ELEMENT",
-      payload: {
-        elementDetails: element,
-      },
-    });
-  };
-
-  const handleDeleteElement = () => {
-    dispatch({
-      type: "DELETE_ELEMENT",
       payload: { elementDetails: element },
     });
-  };
-
-  const onKeyDown = (event: React.KeyboardEvent) => {
-    formatTextOnKeyboard(event, editor, dispatch);
   };
 
   return (
     <div
       style={element.styles}
-      draggable={!editor.liveMode}
-      onClick={handleOnClickBody}
+      onClick={handleClick}
       className={cn(
-        "p-0.5 w-full m-1 relative text-base min-h-7 transition-all underline-offset-4",
-        {
-          "!border-blue-500 !border-solid":
-            editor.selectedElement.id === element.id,
-          "!border-dashed !border": !editor.liveMode,
-        }
+        "relative transition-all duration-150",
+        isEdit && "cursor-pointer hover:ring-1 hover:ring-primary/45",
+        isSelected && "ring-2 ring-primary"
       )}
     >
-      {editor.selectedElement.id === element.id && !editor.liveMode && (
-        <Badge className="absolute -top-6 -left-0.5 rounded-none rounded-t-md">
-          {editor.selectedElement.name}
-        </Badge>
+      <ElementToolbar element={element} />
+
+      {!Array.isArray(element.content) && !isEdit && (
+        <Link href={element.content.href || "#"}>
+          {element.content.innerText}
+        </Link>
       )}
-      {!Array.isArray(element.content) &&
-        (editor.previewMode || editor.liveMode) && (
-          <Link href={element.content.href || "#"}>
-            {element.content.innerText}
-          </Link>
-        )}
-      {!editor.previewMode && !editor.liveMode && (
+
+      {isEdit && (
         <span
-          contentEditable={!editor.liveMode}
+          contentEditable
+          suppressContentEditableWarning
           className="outline-none"
-          onKeyDown={onKeyDown}
+          onKeyDown={(e) => formatTextOnKeyboard(e, editor, dispatch)}
           onBlur={(e) => {
             const spanElement = e.target as HTMLSpanElement;
-
             dispatch({
               type: "UPDATE_ELEMENT",
               payload: {
                 elementDetails: {
                   ...element,
                   content: {
+                    ...(!Array.isArray(element.content) ? element.content : {}),
                     innerText: spanElement.innerText,
                   },
                 },
@@ -88,15 +69,6 @@ const LinkComponent: React.FC<EditorLinkProps> = ({ element }) => {
         >
           {!Array.isArray(element.content) && element.content.innerText}
         </span>
-      )}
-      {editor.selectedElement.id === element.id && !editor.liveMode && (
-        <div className="absolute bg-primary px-2.5 py-1 text-xs font-bold -top-[25px] -right-[1px] rounded-none rounded-t-lg !text-white">
-          <Trash
-            className="cursor-pointer"
-            size={16}
-            onClick={handleDeleteElement}
-          />
-        </div>
       )}
     </div>
   );

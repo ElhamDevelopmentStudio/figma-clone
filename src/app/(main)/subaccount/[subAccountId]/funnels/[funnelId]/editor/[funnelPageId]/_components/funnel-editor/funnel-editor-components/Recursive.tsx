@@ -38,7 +38,7 @@ const Recursive = ({ element }: Props) => {
     case "3Col":
       return <Container element={element} />;
     case "section":
-      return <Section element={element} />;
+      return <Container element={element} />;
     default:
       return null;
   }

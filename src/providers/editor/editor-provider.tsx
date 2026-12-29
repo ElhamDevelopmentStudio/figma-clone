@@ -1,8 +1,8 @@
 "use client";
 
-
 import { FunnelPage } from "@prisma/client";
 import React, { useContext } from "react";
+import { v4 } from "uuid";
 
 export type DeviceTypes = "Desktop" | "Mobile" | "Tablet";
 
@@ -78,6 +78,19 @@ export type EditorAction =
       };
     }
   | {
+      type: "DUPLICATE_ELEMENT";
+      payload: {
+        elementId: string;
+      };
+    }
+  | {
+      type: "MOVE_ELEMENT";
+      payload: {
+        elementId: string;
+        direction: "up" | "down";
+      };
+    }
+  | {
       type: "CHANGE_CLICKED_ELEMENT";
       payload: {
         elementDetails?:
@@ -125,6 +138,14 @@ export type EditorAction =
       };
     };
 
+const EMPTY_SELECTION: EditorElement = {
+  id: "",
+  content: [],
+  name: "",
+  styles: {},
+  type: null,
+};
+
 const initialEditorState: EditorState["editor"] = {
   device: "Desktop",
   previewMode: false,
@@ -138,13 +159,7 @@ const initialEditorState: EditorState["editor"] = {
       type: "__body",
     },
   ],
-  selectedElement: {
-    id: "",
-    content: [],
-    name: "",
-    styles: {},
-    type: null,
-  },
+  selectedElement: EMPTY_SELECTION,
   funnelPageId: "",
 };
 
@@ -158,81 +173,134 @@ const initialState: EditorState = {
   history: initialHistoryState,
 };
 
+const pushHistory = (state: EditorState, updatedEditor: Editor): EditorState => {
+  const truncated = state.history.history.slice(
+    0,
+    state.history.currentIndex + 1
+  );
+  const nextHistory = [...truncated, updatedEditor].slice(-60);
+  return {
+    ...state,
+    editor: updatedEditor,
+    history: {
+      history: nextHistory,
+      currentIndex: nextHistory.length - 1,
+    },
+  };
+};
+
+const cloneWithFreshIds = (el: EditorElement): EditorElement => ({
+  ...el,
+  id: v4(),
+  styles: { ...el.styles },
+  content: Array.isArray(el.content)
+    ? el.content.map(cloneWithFreshIds)
+    : { ...el.content },
+});
+
 const addElement = (
   elements: EditorElement[],
-  action: EditorAction
-): EditorElement[] => {
-  if (action.type !== "ADD_ELEMENT") {
-    throw Error(
-      "You sent the wrong action type to the Add Element editor state"
-    );
-  }
-
-  // if content exists then add elementDetails via payload, if not then handle nested content recursively
-  return elements.map((element) => {
-    if (
-      element.id === action.payload.containerId &&
-      Array.isArray(element.content)
-    ) {
+  containerId: string,
+  elementDetails: EditorElement
+): EditorElement[] =>
+  elements.map((element) => {
+    if (element.id === containerId && Array.isArray(element.content)) {
       return {
         ...element,
-        content: [...element.content, action.payload.elementDetails],
-      };
-    } else if (element.content && Array.isArray(element.content)) {
-      return {
-        ...element,
-        content: addElement(element.content, action),
+        content: [...element.content, elementDetails],
       };
     }
-
+    if (Array.isArray(element.content)) {
+      return {
+        ...element,
+        content: addElement(element.content, containerId, elementDetails),
+      };
+    }
     return element;
   });
-};
 
 const updateElement = (
   elements: EditorElement[],
-  action: EditorAction
-): EditorElement[] => {
-  if (action.type !== "UPDATE_ELEMENT") {
-    throw Error(
-      "You sent the wrong action type to the Update Element editor state"
-    );
-  }
-
-  // if element exists then update elementDetails via payload, if not then handle nested content recursively
-  return elements.map((element) => {
-    if (element.id === action.payload.elementDetails.id) {
+  elementDetails: EditorElement
+): EditorElement[] =>
+  elements.map((element) => {
+    if (element.id === elementDetails.id) {
       return {
         ...element,
-        ...action.payload.elementDetails,
-      };
-    } else if (element.content && Array.isArray(element.content)) {
-      return {
-        ...element,
-        content: updateElement(element.content, action),
+        ...elementDetails,
       };
     }
-
+    if (Array.isArray(element.content)) {
+      return {
+        ...element,
+        content: updateElement(element.content, elementDetails),
+      };
+    }
     return element;
   });
-};
 
-const deleteElement = (elements: EditorElement[], action: EditorAction) => {
-  if (action.type !== "DELETE_ELEMENT") {
-    throw Error(
-      "You sent the wrong action type to the Delete Element editor state"
-    );
+const deleteElement = (
+  elements: EditorElement[],
+  targetId: string
+): EditorElement[] =>
+  elements
+    .filter((element) => element.id !== targetId)
+    .map((element) => {
+      if (Array.isArray(element.content)) {
+        return {
+          ...element,
+          content: deleteElement(element.content, targetId),
+        };
+      }
+      return element;
+    });
+
+const duplicateElementInTree = (
+  elements: EditorElement[],
+  targetId: string
+): { elements: EditorElement[]; cloned?: EditorElement } => {
+  let cloned: EditorElement | undefined;
+  const next: EditorElement[] = [];
+
+  for (const el of elements) {
+    if (el.id === targetId && el.type !== "__body") {
+      cloned = cloneWithFreshIds(el);
+      next.push(el, cloned);
+    } else if (Array.isArray(el.content)) {
+      const res = duplicateElementInTree(el.content, targetId);
+      if (res.cloned) cloned = res.cloned;
+      next.push({ ...el, content: res.elements });
+    } else {
+      next.push(el);
+    }
   }
 
-  // if element exists then delete element via payload, if not then handle nested content recursively
-  return elements.filter((element) => {
-    if (element.id === action.payload.elementDetails.id) {
-      return false;
-    } else if (element.content && Array.isArray(element.content)) {
-      element.content = deleteElement(element.content, action);
-    }
+  return { elements: next, cloned };
+};
 
-    return true;
+const moveElementInTree = (
+  elements: EditorElement[],
+  targetId: string,
+  direction: "up" | "down"
+): EditorElement[] => {
+  const idx = elements.findIndex((el) => el.id === targetId);
+  if (idx !== -1) {
+    const swapIdx = direction === "up" ? idx - 1 : idx + 1;
+    if (swapIdx < 0 || swapIdx >= elements.length) return elements;
+    const copy = [...elements];
+    const [moved] = copy.splice(idx, 1);
+    copy.splice(swapIdx, 0, moved);
+    return copy;
+  }
+
+  return elements.map((el) => {
+    if (Array.isArray(el.content)) {
+      return {
+        ...el,
+        content: moveElementInTree(el.content, targetId, direction),
+      };
+    }
+    return el;
   });
 };
 
@@ -242,130 +310,108 @@ const editorReducer = (
 ): EditorState => {
   switch (action.type) {
     case "ADD_ELEMENT": {
-      const updatedEditor = {
+      const updatedElements = addElement(
+        state.editor.elements,
+        action.payload.containerId,
+        action.payload.elementDetails
+      );
+      return pushHistory(state, {
         ...state.editor,
-        elements: addElement(state.editor.elements, action),
-      };
-
-      const updatedHistory = [
-        ...state.history.history.slice(0, state.history.currentIndex + 1),
-        { ...updatedEditor },
-      ];
-
-      const newEditorState: EditorState = {
-        ...state,
-        editor: updatedEditor,
-        history: {
-          ...state.history,
-          history: updatedHistory,
-          currentIndex: updatedHistory.length - 1,
-        },
-      };
-
-      return newEditorState;
+        elements: updatedElements,
+        selectedElement: action.payload.elementDetails,
+      });
     }
+
     case "UPDATE_ELEMENT": {
-      const updatedElements = updateElement(state.editor.elements, action);
-      const isUpdatedElementSelected =
+      const updatedElements = updateElement(
+        state.editor.elements,
+        action.payload.elementDetails
+      );
+      const isSelected =
         state.editor.selectedElement.id === action.payload.elementDetails.id;
 
-      const updatedEditor = {
+      return pushHistory(state, {
         ...state.editor,
         elements: updatedElements,
-        selectedElement: isUpdatedElementSelected
+        selectedElement: isSelected
           ? action.payload.elementDetails
-          : {
-              id: "",
-              content: [],
-              name: "",
-              styles: {},
-              type: null,
-            },
-      };
-
-      const updatedHistory = [
-        ...state.history.history.splice(0, state.history.currentIndex + 1),
-        { ...updatedEditor },
-      ];
-
-      const newEditorState: EditorState = {
-        ...state,
-        editor: updatedEditor,
-        history: {
-          ...state.history,
-          history: updatedHistory,
-          currentIndex: updatedHistory.length - 1,
-        },
-      };
-
-      return newEditorState;
+          : state.editor.selectedElement,
+      });
     }
-    case "DELETE_ELEMENT": {
-      const updatedElements = deleteElement(state.editor.elements, action);
 
-      const updatedEditor = {
+    case "DELETE_ELEMENT": {
+      if (action.payload.elementDetails.type === "__body") return state;
+      const updatedElements = deleteElement(
+        state.editor.elements,
+        action.payload.elementDetails.id
+      );
+      return pushHistory(state, {
         ...state.editor,
         elements: updatedElements,
-      };
-
-      const updatedHistory = [
-        ...state.history.history.slice(0, state.history.currentIndex + 1),
-        { ...updatedEditor },
-      ];
-
-      const newEditorState: EditorState = {
-        ...state,
-        editor: updatedEditor,
-        history: {
-          ...state.history,
-          history: updatedHistory,
-          currentIndex: updatedHistory.length - 1,
-        },
-      };
-
-      return newEditorState;
+        selectedElement:
+          state.editor.selectedElement.id === action.payload.elementDetails.id
+            ? EMPTY_SELECTION
+            : state.editor.selectedElement,
+      });
     }
+
+    case "DUPLICATE_ELEMENT": {
+      const { elements, cloned } = duplicateElementInTree(
+        state.editor.elements,
+        action.payload.elementId
+      );
+      if (!cloned) return state;
+      return pushHistory(state, {
+        ...state.editor,
+        elements,
+        selectedElement: cloned,
+      });
+    }
+
+    case "MOVE_ELEMENT": {
+      const updatedElements = moveElementInTree(
+        state.editor.elements,
+        action.payload.elementId,
+        action.payload.direction
+      );
+      return pushHistory(state, {
+        ...state.editor,
+        elements: updatedElements,
+      });
+    }
+
     case "CHANGE_CLICKED_ELEMENT": {
-      const clickedState: EditorState = {
+      return {
         ...state,
         editor: {
           ...state.editor,
-          selectedElement: action.payload.elementDetails || {
-            id: "",
-            content: [],
-            name: "",
-            styles: {},
-            type: null,
-          },
+          selectedElement: action.payload.elementDetails || EMPTY_SELECTION,
         },
       };
-
-      return clickedState;
     }
+
     case "CHANGE_DEVICE": {
-      const changeDeviceState: EditorState = {
+      return {
         ...state,
         editor: {
           ...state.editor,
           device: action.payload.device,
         },
       };
-
-      return changeDeviceState;
     }
+
     case "TOGGLE_PREVIEW_MODE": {
-      const togglePreviewState: EditorState = {
+      return {
         ...state,
         editor: {
           ...state.editor,
           previewMode: !state.editor.previewMode,
         },
       };
-
-      return togglePreviewState;
     }
+
     case "TOGGLE_LIVE_MODE": {
-      const toggleLiveMode: EditorState = {
+      return {
         ...state,
         editor: {
           ...state.editor,
@@ -374,95 +420,79 @@ const editorReducer = (
             : !state.editor.liveMode,
         },
       };
-
-      return toggleLiveMode;
     }
+
     case "CLEAR_HISTORY": {
       return {
         ...state,
         history: {
-          ...state.history,
-          history: [],
+          history: [state.editor],
           currentIndex: 0,
         },
       };
     }
+
     case "REDO": {
-      // check if current index is not the last
       if (state.history.currentIndex < state.history.history.length - 1) {
         const nextIndex = state.history.currentIndex + 1;
-
-        const updatedEditor = {
-          ...state.history.history[nextIndex],
-        };
-
-        const newEditorState: EditorState = {
+        return {
           ...state,
-          editor: updatedEditor,
+          editor: { ...state.history.history[nextIndex] },
           history: {
             ...state.history,
             currentIndex: nextIndex,
           },
         };
-
-        return newEditorState;
       }
-
       return state;
     }
+
     case "UNDO": {
-      // check if current index is not the first
       if (state.history.currentIndex > 0) {
         const prevIndex = state.history.currentIndex - 1;
-
-        const updatedEditor = {
-          ...state.history.history[prevIndex],
-        };
-
-        const newEditorState: EditorState = {
+        return {
           ...state,
-          editor: updatedEditor,
+          editor: { ...state.history.history[prevIndex] },
           history: {
             ...state.history,
             currentIndex: prevIndex,
           },
         };
-
-        return newEditorState;
       }
-
       return state;
     }
+
     case "LOAD_DATA": {
-      const editorState: EditorState = {
-        ...initialState,
-        editor: {
-          ...initialState.editor,
-          elements: action.payload.elements || initialEditorState.elements,
-          liveMode: !!action.payload.withLive,
+      const loadedEditor: Editor = {
+        ...initialEditorState,
+        elements:
+          Array.isArray(action.payload.elements) &&
+          action.payload.elements.length > 0
+            ? action.payload.elements
+            : initialEditorState.elements,
+        liveMode: !!action.payload.withLive,
+      };
+      return {
+        editor: loadedEditor,
+        history: {
+          history: [loadedEditor],
+          currentIndex: 0,
         },
       };
-
-      return editorState;
     }
+
     case "SET_FUNNELPAGE_ID": {
-      const { funnelPageId } = action.payload;
-
-      const updatedEditor = {
-        ...state.editor,
-        funnelPageId,
-      };
-
-      const newEditorState = {
+      return {
         ...state,
-        editor: updatedEditor,
+        editor: {
+          ...state.editor,
+          funnelPageId: action.payload.funnelPageId,
+        },
       };
+    }
 
-      return newEditorState;
-    }
-    default: {
+    default:
       return state;
-    }
   }
 };
 

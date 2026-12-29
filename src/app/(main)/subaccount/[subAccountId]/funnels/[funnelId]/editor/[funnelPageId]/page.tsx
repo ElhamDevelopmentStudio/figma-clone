@@ -3,7 +3,8 @@ import EditorProvider from "@/providers/editor/editor-provider";
 import { redirect } from "next/navigation";
 import React from "react";
 import FunnelEditorNavigation from "./_components/FunnelEditorNavigation";
-import FunnelEditorSidebar from "./_components/funnel-editor-sidebar";
+import StudioLeftPanel from "./_components/StudioLeftPanel";
+import StudioInspector from "./_components/StudioInspector";
 import FunnelEditor from "./_components/funnel-editor";
 
 type Props = {
@@ -20,13 +21,14 @@ const EditorPage = async (props: Props) => {
     where: { id: params.funnelPageId },
   });
 
-  if (!funnelPageDetails)
+  if (!funnelPageDetails) {
     return redirect(
       `/subaccount/${params.subAccountId}/funnels/${params.funnelId}`
     );
+  }
 
   return (
-    <div className="fixed top-0 bottom-0 left-0 right-0 z-[20] bg-background overflow-hidden">
+    <div className="fixed inset-0 z-50 flex flex-col bg-background overflow-hidden">
       <EditorProvider
         subAccountId={params.subAccountId}
         funnelId={params.funnelId}
@@ -38,11 +40,13 @@ const EditorPage = async (props: Props) => {
           funnelPageDetails={funnelPageDetails}
         />
 
-        <div className="h-full flex justify-center">
-          <FunnelEditor funnelPageId={params.funnelPageId} />
+        <div className="flex flex-1 min-h-0 overflow-hidden">
+          <StudioLeftPanel subAccountId={params.subAccountId} />
+          <div className="flex-1 min-w-0 overflow-y-auto bg-muted/30 obsidian-grid p-4 sm:p-6 flex justify-center">
+            <FunnelEditor funnelPageId={params.funnelPageId} />
+          </div>
+          <StudioInspector />
         </div>
-
-        <FunnelEditorSidebar subAccountId={params.subAccountId} />
       </EditorProvider>
     </div>
   );
