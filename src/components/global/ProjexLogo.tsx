@@ -8,12 +8,12 @@ type Props = {
 };
 
 export function ProjexLogo({
-  size = 28,
+  size = 24,
   showWordmark = true,
   className,
 }: Props) {
   return (
-    <span className={cn("inline-flex items-center gap-2.5", className)}>
+    <span className={cn("inline-flex items-center gap-2", className)}>
       <svg
         width={size}
         height={size}
@@ -21,41 +21,15 @@ export function ProjexLogo({
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
-        className="shrink-0"
+        className="shrink-0 text-foreground"
       >
-        <rect
-          x="1.5"
-          y="1.5"
-          width="29"
-          height="29"
-          rx="6.5"
-          className="fill-zinc-950 stroke-zinc-800 dark:fill-zinc-950 dark:stroke-zinc-700"
-          strokeWidth="1.25"
-        />
-        <path
-          d="M9.5 8.5H17.5C20.5376 8.5 23 10.9624 23 14C23 17.0376 20.5376 19.5 17.5 19.5H13.5V24H9.5V8.5Z"
-          fill="#FAFAFA"
-        />
-        <rect
-          x="13.5"
-          y="12.25"
-          width="4.25"
-          height="3.5"
-          rx="1.25"
-          fill="#10B981"
-        />
-        <rect
-          x="17.5"
-          y="20.75"
-          width="5.5"
-          height="3.25"
-          rx="1"
-          fill="#10B981"
-        />
+        <path d="M5 5H11.5L27 27H20.5L5 5Z" fill="currentColor" />
+        <path d="M20.5 5H27L20.4 14.4L17.1 9.7L20.5 5Z" fill="#10B981" />
+        <path d="M11.5 27H5L11.6 17.6L14.9 22.3L11.5 27Z" fill="#10B981" />
       </svg>
 
       {showWordmark && (
-        <span className="text-[15.5px] font-semibold tracking-[-0.02em] text-foreground">
+        <span className="text-[15.5px] font-semibold tracking-[-0.025em] text-foreground">
           Projex
         </span>
       )}

@@ -1,8 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <!-- Outer precision frame -->
-  <rect x="2" y="2" width="28" height="28" rx="6" fill="#09090B"/>
-  <!-- Architectural modular P-mark: vertical pillar + offset workspace plane -->
-  <path d="M9.5 8.5H17.5C20.5376 8.5 23 10.9624 23 14C23 17.0376 20.5376 19.5 17.5 19.5H13.5V24H9.5V8.5Z" fill="#FAFAFA"/>
-  <rect x="13.5" y="12.25" width="4.25" height="3.5" rx="1.25" fill="#10B981"/>
-  <rect x="17.5" y="20.75" width="5.5" height="3.25" rx="1" fill="#10B981"/>
+  <path d="M5 5H11.5L27 27H20.5L5 5Z" fill="#FAFAFA"/>
+  <path d="M20.5 5H27L20.4 14.4L17.1 9.7L20.5 5Z" fill="#10B981"/>
+  <path d="M11.5 27H5L11.6 17.6L14.9 22.3L11.5 27Z" fill="#10B981"/>
 </svg>
