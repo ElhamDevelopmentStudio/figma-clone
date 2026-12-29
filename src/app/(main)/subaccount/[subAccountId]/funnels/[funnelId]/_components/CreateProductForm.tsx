@@ -31,19 +31,23 @@ export default function CreateProductForm({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
-  const [billingMode, setBillingMode] = useState<"one_time" | "monthly" | "yearly">("one_time");
+  const [billingMode, setBillingMode] = useState<
+    "one_time" | "monthly" | "yearly"
+  >("one_time");
   const [imageUrl, setImageUrl] = useState("");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreate = async () => {
+    setErrorMsg(null);
     const numericPrice = parseFloat(price);
+
     if (!name.trim()) {
-      toast.error("Product name is required.");
+      setErrorMsg("Please enter a product name.");
       return;
     }
     if (!Number.isFinite(numericPrice) || numericPrice < 0.5) {
-      toast.error("Please enter a valid price of at least $0.50.");
+      setErrorMsg("Please enter a price of at least $0.50.");
       return;
     }
 
@@ -72,27 +76,42 @@ export default function CreateProductForm({
       setClose();
       router.refresh();
     } catch (error: any) {
-      toast.error("Failed to create product", {
-        description: error?.message || "Please try again.",
-      });
+      const msg = error?.message || "Failed to create product.";
+      setErrorMsg(msg);
+      toast.error("Failed to create product", { description: msg });
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        handleCreate();
+      }}
+      className="space-y-4"
+    >
+      {errorMsg && (
+        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          {errorMsg}
+        </div>
+      )}
+
       <div className="space-y-1.5">
         <label className="text-xs font-medium text-foreground">
           Product Name
         </label>
         <Input
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            setName(e.target.value);
+            if (errorMsg) setErrorMsg(null);
+          }}
           placeholder="e.g. Growth Retainer"
-          className="h-9 text-xs"
+          className="h-9 text-xs border-border/70 bg-background/70"
           disabled={submitting}
-          required
         />
       </div>
 
@@ -104,12 +123,12 @@ export default function CreateProductForm({
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Short summary shown on checkout..."
-          className="min-h-[72px] text-xs"
+          className="min-h-[64px] text-xs border-border/70 bg-background/70"
           disabled={submitting}
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <label className="text-xs font-medium text-foreground">
             Price (USD)
@@ -123,11 +142,13 @@ export default function CreateProductForm({
               step="0.01"
               min="0.50"
               value={price}
-              onChange={(e) => setPrice(e.target.value)}
+              onChange={(e) => {
+                setPrice(e.target.value);
+                if (errorMsg) setErrorMsg(null);
+              }}
               placeholder="49.00"
-              className="h-9 pl-7 font-mono text-xs"
+              className="h-9 pl-7 font-mono text-xs border-border/70 bg-background/70"
               disabled={submitting}
-              required
             />
           </div>
         </div>
@@ -174,12 +195,12 @@ export default function CreateProductForm({
         />
       </div>
 
-      <div className="flex justify-end gap-2 border-t border-border/60 pt-4">
+      <div className="flex items-center justify-end gap-2 border-t border-border/60 pt-4">
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="h-8 text-xs"
+          className="h-8 text-xs border-border/80"
           onClick={setClose}
           disabled={submitting}
         >

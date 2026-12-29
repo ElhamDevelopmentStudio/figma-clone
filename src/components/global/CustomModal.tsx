@@ -1,4 +1,5 @@
 "use client";
+
 import { useModal } from "@/providers/ModalProvider";
 import React from "react";
 import {
@@ -6,10 +7,8 @@ import {
   DialogContent,
   DialogDescription,
   DialogHeader,
+  DialogTitle,
 } from "../ui/dialog";
-import { DialogTitle } from "@radix-ui/react-dialog";
-import { ScrollArea } from "../ui/scroll-area";
-import { Subtitle } from "@tremor/react";
 
 type Props = {
   title: string;
@@ -24,21 +23,22 @@ const CustomModal = ({
   defaultOpen,
   subheading,
   title,
-  scrollShadow,
 }: Props) => {
   const { isOpen, setClose } = useModal();
   return (
     <Dialog open={isOpen || defaultOpen} onOpenChange={setClose}>
-      <DialogContent className="bg-card max-w-xl">
-        <ScrollArea scrollShadow={scrollShadow} className="md:max-h-[700px]">
-          <div className="flex flex-col gap-4">
-            <DialogHeader className="text-left">
-              <DialogTitle className="text-2xl font-bold">{title}</DialogTitle>
-              <DialogDescription>{subheading}</DialogDescription>
-            </DialogHeader>
-            {children}
-          </div>
-        </ScrollArea>
+      <DialogContent className="max-h-[88vh] max-w-lg overflow-y-auto rounded-2xl border border-border/80 bg-card p-6 shadow-2xl">
+        <DialogHeader className="space-y-1 text-left">
+          <DialogTitle className="text-lg font-semibold tracking-tight text-foreground">
+            {title}
+          </DialogTitle>
+          {subheading && (
+            <DialogDescription className="text-xs leading-relaxed text-muted-foreground">
+              {subheading}
+            </DialogDescription>
+          )}
+        </DialogHeader>
+        <div className="mt-2">{children}</div>
       </DialogContent>
     </Dialog>
   );
