@@ -30,7 +30,7 @@ export const PRICING: PricingItem[] = [
       "Rebilling",
       "24/7 Support team",
     ],
-    priceId: "price_1PjSwDEshQCnBlJcWaalRKYl",
+    priceId: "price_1UrvbkDlY7f9NxzhM5NeKmCn",
   },
   {
     title: "Basic",
@@ -43,7 +43,7 @@ export const PRICING: PricingItem[] = [
       "Unlimited Sub accounts",
       "Unlimited Team members",
     ],
-    priceId: "price_1PjSwDEshQCnBlJcKXTcXX2I",
+    priceId: "price_1UrvbkDlY7f9NxzhiMuZ1IML",
   },
 ];
 
