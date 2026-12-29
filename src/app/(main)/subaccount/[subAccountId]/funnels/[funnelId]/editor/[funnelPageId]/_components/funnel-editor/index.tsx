@@ -11,7 +11,7 @@ import Recursive from "./funnel-editor-components/Recursive";
 type Props = { funnelPageId: string; liveMode?: boolean };
 
 const FunnelEditor = ({ funnelPageId, liveMode }: Props) => {
-  const { dispatch, state } = useEditor();
+  const { dispatch, state, pageDetails } = useEditor();
 
   useEffect(() => {
     if (liveMode) {
@@ -23,20 +23,31 @@ const FunnelEditor = ({ funnelPageId, liveMode }: Props) => {
   }, [liveMode, dispatch]);
 
   useEffect(() => {
+    // Skip redundant client fetch if EditorProvider already hydrated this exact page from SSR
+    if (pageDetails?.id === funnelPageId && !liveMode) return;
     const fetchData = async () => {
       const response = await getFunnelPageDetails(funnelPageId);
       if (!response) return;
 
+      let parsed: any = "";
+      if (response.content) {
+        try {
+          parsed = JSON.parse(response.content);
+        } catch {
+          parsed = "";
+        }
+      }
+
       dispatch({
         type: "LOAD_DATA",
         payload: {
-          elements: response.content ? JSON.parse(response.content) : "",
+          elements: parsed,
           withLive: !!liveMode,
         },
       });
     };
     fetchData();
-  }, [funnelPageId, liveMode, dispatch]);
+  }, [funnelPageId, liveMode, dispatch, pageDetails?.id]);
 
   const handleClick = () => {
     dispatch({

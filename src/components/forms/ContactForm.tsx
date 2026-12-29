@@ -25,10 +25,11 @@ import Loading from "../global/Loading";
 type Props = {
   title: string;
   subTitle: string;
+  buttonText?: string;
   apiCall: (values: z.infer<typeof ContactUserFormSchema>) => any;
 };
 
-const ContactForm = ({ apiCall, subTitle, title }: Props) => {
+const ContactForm = ({ apiCall, subTitle, title, buttonText }: Props) => {
   const form = useForm<z.infer<typeof ContactUserFormSchema>>({
     mode: "onChange",
     resolver: zodResolver(ContactUserFormSchema),
@@ -42,7 +43,7 @@ const ContactForm = ({ apiCall, subTitle, title }: Props) => {
   //WIP: We want to create tags for each leads that comes from the form
 
   return (
-    <Card className="max-w-[500px] w-[500px]">
+    <Card className="w-full max-w-[500px]">
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         <CardDescription>{subTitle}</CardDescription>
@@ -82,7 +83,11 @@ const ContactForm = ({ apiCall, subTitle, title }: Props) => {
               )}
             />
             <Button className="mt-4" disabled={isLoading} type="submit">
-              {form.formState.isSubmitting ? <Loading /> : "Get a free quote!"}
+              {form.formState.isSubmitting ? (
+                <Loading />
+              ) : (
+                buttonText || "Get a free quote!"
+              )}
             </Button>
           </form>
         </Form>

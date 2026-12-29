@@ -42,6 +42,17 @@ const RADIUS_PRESETS = [
   { label: "Pill", val: "999px" },
 ];
 
+function parseOpacityPercent(val: React.CSSProperties["opacity"]): number {
+  if (val === undefined || val === null || val === "") return 100;
+  if (typeof val === "string" && val.trim().endsWith("%")) {
+    const n = parseFloat(val);
+    return Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : 100;
+  }
+  const n = Number(val);
+  if (!Number.isFinite(n)) return 100;
+  return n <= 1 ? Math.round(n * 100) : Math.min(100, Math.max(0, Math.round(n)));
+}
+
 export default function StudioInspector() {
   const { state, dispatch } = useEditor();
   const el = state.editor.selectedElement;
@@ -452,14 +463,14 @@ export default function StudioInspector() {
                 <div className="flex justify-between text-[11px] text-muted-foreground">
                   <span>Opacity</span>
                   <span className="font-mono">
-                    {Math.round(Number(el.styles.opacity ?? 1) * 100)}%
+                    {parseOpacityPercent(el.styles.opacity)}%
                   </span>
                 </div>
                 <Slider
                   min={10}
                   max={100}
                   step={5}
-                  value={[Math.round(Number(el.styles.opacity ?? 1) * 100)]}
+                  value={[parseOpacityPercent(el.styles.opacity)]}
                   onValueChange={([v]) => updateStyle({ opacity: v / 100 })}
                 />
               </div>
