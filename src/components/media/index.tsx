@@ -1,16 +1,16 @@
+"use client";
+
 import { GetMediaFiles } from "@/lib/types";
-import React from "react";
+import React, { useMemo, useState } from "react";
 import MediaUploadButton from "./UploadButton";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "../ui/command";
 import MediaCard from "./MediaCard";
-import { FolderSearch } from "lucide-react";
+import { ImageIcon, Search } from "lucide-react";
+import { Input } from "../ui/input";
+import {
+  EmptyState,
+  PageContainer,
+  PageHeader,
+} from "@/components/global/PageHeader";
 
 type Props = {
   data: GetMediaFiles;
@@ -18,42 +18,59 @@ type Props = {
 };
 
 const MediaComponent = ({ data, subaccountId }: Props) => {
+  const [query, setQuery] = useState("");
+  const files = data?.Media || [];
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return files;
+    return files.filter((f) => f.name.toLowerCase().includes(q));
+  }, [files, query]);
+
   return (
-    <div className="flex flex-col gap-4 h-full w-full">
-      <div className="flex justify-between items-center">
-        <h1 className="text-4xl">Media Bucket</h1>
-        <MediaUploadButton subAccountId={subaccountId} />
+    <PageContainer className="pb-12">
+      <PageHeader
+        title="Media"
+        description="Upload and manage images and assets used across your funnels."
+        actions={<MediaUploadButton subAccountId={subaccountId} />}
+      />
+
+      <div className="flex items-center justify-between gap-3">
+        <div className="relative w-full max-w-sm">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search media files..."
+            className="h-9 pl-9 text-xs border-border/60 bg-card/60"
+          />
+        </div>
+        <span className="hidden text-xs text-muted-foreground sm:inline tabular-nums">
+          {filtered.length} {filtered.length === 1 ? "file" : "files"}
+        </span>
       </div>
-      <Command className="bg-transparent">
-        <CommandInput placeholder="Search for file name..." />
-        <CommandList className="pb-40 max-h-full overflow-y-auto overflow-x-hidden">
-          <CommandEmpty>No Media Files</CommandEmpty>
-          <CommandGroup heading="Media Files">
-            <div className="flex flex-wrap gap-4 pt-4">
-              {data?.Media.map((file) => (
-                <CommandItem
-                  key={file.id}
-                  className="p-0 max-w-[300px] w-full rounded-lg !bg-transparent !font-medium !text-white"
-                >
-                  <MediaCard file={file} />
-                </CommandItem>
-              ))}
-              {!data?.Media.length && (
-                <div className="flex items-center justify-center w-full flex-col">
-                  <FolderSearch
-                    size={200}
-                    className="dark:text-muted text-slate-300"
-                  />
-                  <p className="text-muted-foreground ">
-                    Empty! no files to show.
-                  </p>
-                </div>
-              )}
-            </div>
-          </CommandGroup>
-        </CommandList>
-      </Command>
-    </div>
+
+      {filtered.length > 0 ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {filtered.map((file) => (
+            <MediaCard key={file.id} file={file} />
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          icon={<ImageIcon className="h-5 w-5" />}
+          title={query ? "No matching files" : "No media files yet"}
+          description={
+            query
+              ? "Try a different search term."
+              : "Upload images to reuse them across your funnel pages and branding."
+          }
+          action={
+            !query ? <MediaUploadButton subAccountId={subaccountId} /> : undefined
+          }
+        />
+      )}
+    </PageContainer>
   );
 };
 

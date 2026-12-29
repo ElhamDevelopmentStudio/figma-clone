@@ -23,7 +23,15 @@ const CreateContactButton = ({ subAccountId }: Props) => {
     );
   };
 
-  return <Button onClick={handleCreateContact}>Create Contact</Button>;
+  return (
+    <Button
+      size="sm"
+      className="h-8 px-3 text-xs"
+      onClick={handleCreateContact}
+    >
+      New Contact
+    </Button>
+  );
 };
 
 export default CreateContactButton;

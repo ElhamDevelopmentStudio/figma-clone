@@ -130,177 +130,254 @@ const SubaccountPageId = async (props: Props) => {
 
   return (
     <BlurPage>
-      <div className="relative h-full">
+      <div className="mx-auto w-full max-w-7xl space-y-6 px-2 py-2 sm:px-4 md:px-6 pb-12">
+        {/* Header */}
+        <div className="flex flex-col gap-3 border-b border-border/60 pb-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+              Dashboard
+            </h1>
+            <p className="text-[13px] text-muted-foreground">
+              Revenue, pipeline value, funnel traffic, and checkout activity for{" "}
+              {currentYear}.
+            </p>
+          </div>
+          <Link
+            href={`/subaccount/${subaccountDetails.id}/launchpad`}
+            className="inline-flex h-8 w-fit items-center gap-1.5 rounded-md border border-border/60 bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted/70"
+          >
+            <ClipboardIcon />
+            Launchpad
+          </Link>
+        </div>
+
+        {/* Inline Stripe Connect banner */}
         {!subaccountDetails.connectAccountId && (
-          <div className="absolute -top-10 -left-10 right-0 bottom-0 z-30 flex items-center justify-center backdrop-blur-md bg-background/50">
-            <Card>
-              <CardHeader>
-                <CardTitle>Connect Your Stripe</CardTitle>
-                <CardDescription>
-                  You need to connect your stripe account to see metrics
-                </CardDescription>
-                <Link
-                  href={`/subaccount/${subaccountDetails.id}/launchpad`}
-                  className="p-2 w-fit bg-secondary text-white rounded-md flex items-center gap-2"
-                >
-                  <ClipboardIcon />
-                  Launch Pad
-                </Link>
-              </CardHeader>
-            </Card>
+          <div className="flex flex-col justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] px-4 py-3.5 sm:flex-row sm:items-center">
+            <div className="space-y-0.5">
+              <p className="text-sm font-medium text-foreground">
+                Connect Stripe to track live checkout revenue
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Link this sub account&apos;s Stripe account in Launchpad to
+                display sales metrics and transactions.
+              </p>
+            </div>
+            <Link
+              href={`/subaccount/${subaccountDetails.id}/launchpad`}
+              className="inline-flex h-8 shrink-0 items-center justify-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              Connect Stripe
+            </Link>
           </div>
         )}
-        <div className="flex flex-col gap-4 pb-6">
-          <div className="flex gap-4 flex-col xl:!flex-row">
-            <Card className="flex-1 relative">
-              <CardHeader>
-                <CardDescription>Income</CardDescription>
-                <CardTitle className="text-4xl">
-                  {net ? `${currency} ${net.toFixed(2)}` : `$0.00`}
-                </CardTitle>
-                <small className="text-xs text-muted-foreground">
-                  For the year {currentYear}
-                </small>
-              </CardHeader>
-              <CardContent className="text-sm text-muted-foreground">
-                Total revenue generated as reflected in your stripe dashboard.
-              </CardContent>
-              <DollarSign className="absolute right-4 top-4 text-muted-foreground" />
-            </Card>
-            <Card className="flex-1 relative">
-              <CardHeader>
-                <CardDescription>Potential Income</CardDescription>
-                <CardTitle className="text-4xl">
-                  {potentialIncome
-                    ? `${currency} ${potentialIncome.toFixed(2)}`
-                    : `$0.00`}
-                </CardTitle>
-                <small className="text-xs text-muted-foreground">
-                  For the year {currentYear}
-                </small>
-              </CardHeader>
-              <CardContent className="text-sm text-muted-foreground">
-                This is how much you can close.
-              </CardContent>
-              <Contact2 className="absolute right-4 top-4 text-muted-foreground" />
-            </Card>
-            <PipelineValue subaccountId={params.subAccountId} />
 
-            <Card className="xl:w-fit">
-              <CardHeader>
-                <CardDescription>Conversions</CardDescription>
-                <CircleProgress
-                  value={closingRate}
-                  description={
-                    <>
-                      {sessions && (
-                        <div className="flex flex-col">
-                          Total Carts Opened
-                          <div className="flex gap-2">
-                            <ShoppingCart className="text-rose-700" />
-                            {sessions.length}
-                          </div>
-                        </div>
-                      )}
-                      {totalClosedSessions && (
-                        <div className="flex flex-col">
-                          Won Carts
-                          <div className="flex gap-2">
-                            <ShoppingCart className="text-emerald-700" />
-                            {totalClosedSessions.length}
-                          </div>
-                        </div>
-                      )}
-                    </>
-                  }
-                />
-              </CardHeader>
-            </Card>
-          </div>
+        {/* KPI Row */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Card className="border-border/60 bg-card/80 shadow-none">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardDescription className="text-xs font-medium">
+                Net Income
+              </CardDescription>
+              <div className="flex h-7 w-7 items-center justify-center rounded-md border border-border/60 bg-muted/40 text-muted-foreground">
+                <DollarSign className="h-3.5 w-3.5" />
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-1">
+              <div className="text-2xl font-semibold tracking-tight tabular-nums">
+                {net ? `${currency} ${net.toFixed(2)}` : `$0.00`}
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Settled revenue for {currentYear}
+              </p>
+            </CardContent>
+          </Card>
 
-          <div className="flex gap-4 flex-col xl:!flex-row">
-            <Card className="relative">
-              <CardHeader>
-                <CardDescription>Funnel Performance</CardDescription>
-              </CardHeader>
-              <CardContent className=" text-sm text-muted-foreground flex flex-col gap-12 justify-between ">
-                <SubaccountFunnelChart data={funnelPerformanceMetrics} />
-                <div className="lg:w-[150px]">
-                  Total page visits across all funnels. Hover over to get more
-                  details on funnel page performance.
-                </div>
-              </CardContent>
-              <Contact2 className="absolute right-4 top-4 text-muted-foreground" />
-            </Card>
-            <Card className="p-4 flex-1">
-              <CardHeader>
-                <CardTitle>Checkout Activity</CardTitle>
-              </CardHeader>
+          <Card className="border-border/60 bg-card/80 shadow-none">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardDescription className="text-xs font-medium">
+                Potential Income
+              </CardDescription>
+              <div className="flex h-7 w-7 items-center justify-center rounded-md border border-border/60 bg-muted/40 text-muted-foreground">
+                <Contact2 className="h-3.5 w-3.5" />
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-1">
+              <div className="text-2xl font-semibold tracking-tight tabular-nums">
+                {potentialIncome
+                  ? `${currency} ${potentialIncome.toFixed(2)}`
+                  : `$0.00`}
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Open checkout sessions in {currentYear}
+              </p>
+            </CardContent>
+          </Card>
+
+          <PipelineValue subaccountId={params.subAccountId} />
+
+          <Card className="border-border/60 bg-card/80 shadow-none">
+            <CardHeader className="pb-2">
+              <CardDescription className="text-xs font-medium">
+                Conversions
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <CircleProgress
+                value={Number.isFinite(closingRate) ? closingRate : 0}
+                description={
+                  <div className="mt-3 grid w-full grid-cols-2 gap-2">
+                    {sessions && (
+                      <div className="rounded-md border border-border/50 bg-muted/20 p-2">
+                        <p className="text-[10px] text-muted-foreground">
+                          Opened
+                        </p>
+                        <div className="mt-0.5 flex items-center gap-1 text-xs font-semibold tabular-nums">
+                          <ShoppingCart className="h-3 w-3 text-rose-500" />
+                          {sessions.length}
+                        </div>
+                      </div>
+                    )}
+                    {totalClosedSessions && (
+                      <div className="rounded-md border border-border/50 bg-muted/20 p-2">
+                        <p className="text-[10px] text-muted-foreground">
+                          Won
+                        </p>
+                        <div className="mt-0.5 flex items-center gap-1 text-xs font-semibold tabular-nums">
+                          <ShoppingCart className="h-3 w-3 text-emerald-500" />
+                          {totalClosedSessions.length}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                }
+              />
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Charts Row */}
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+          <Card className="border-border/60 bg-card/80 shadow-none">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">
+                Funnel Performance
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Total page visits across all published funnels
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col justify-between gap-4 pt-2 text-xs text-muted-foreground">
+              <SubaccountFunnelChart data={funnelPerformanceMetrics} />
+              <p>Hover any slice to inspect individual funnel page visits.</p>
+            </CardContent>
+          </Card>
+
+          <Card className="border-border/60 bg-card/80 shadow-none xl:col-span-2">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">
+                Checkout Activity
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Checkout session volume over time
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pt-2">
               <AreaChart
-                className="text-sm stroke-primary"
+                className="h-72 text-xs stroke-primary"
                 data={sessions || []}
                 index="created"
                 categories={["amount_total"]}
                 colors={["primary"]}
-                yAxisWidth={30}
+                yAxisWidth={40}
                 showAnimation={true}
               />
-            </Card>
-          </div>
-          <div className="flex gap-4 xl:!flex-row flex-col">
-            <Card className="p-4 flex-1 h-[450px] overflow-scroll relative">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  Transition History
-                  <BadgeDelta
-                    className="rounded-xl bg-transparent"
-                    deltaType="moderateIncrease"
-                    isIncreasePositive={true}
-                    size="xs"
-                  >
-                    +12.3%
-                  </BadgeDelta>
-                </CardTitle>
-                <Table>
-                  <TableHeader className="!sticky !top-0">
-                    <TableRow>
-                      <TableHead className="w-[300px]">Email</TableHead>
-                      <TableHead className="w-[200px]">Status</TableHead>
-                      <TableHead>Created Date</TableHead>
-                      <TableHead className="text-right">Value</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody className="font-medium truncate">
-                    {totalClosedSessions
-                      ? totalClosedSessions.map((session) => (
-                          <TableRow key={session.id}>
-                            <TableCell>
-                              {session.customer_details?.email || "-"}
-                            </TableCell>
-                            <TableCell>
-                              <Badge className="bg-emerald-500 dark:text-black">
-                                Paid
-                              </Badge>
-                            </TableCell>
-                            <TableCell>
-                              {new Date(session.created).toUTCString()}
-                            </TableCell>
-
-                            <TableCell className="text-right">
-                              <small>{currency}</small>{" "}
-                              <span className="text-emerald-500">
-                                {session.amount_total}
-                              </span>
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      : "No Data"}
-                  </TableBody>
-                </Table>
-              </CardHeader>
-            </Card>
-          </div>
+            </CardContent>
+          </Card>
         </div>
+
+        {/* Transaction History */}
+        <Card className="overflow-hidden border-border/60 bg-card/80 shadow-none">
+          <CardHeader className="flex flex-row items-center justify-between border-b border-border/60 py-3.5">
+            <div className="flex items-center gap-2">
+              <CardTitle className="text-sm font-medium">
+                Transaction History
+              </CardTitle>
+              <BadgeDelta
+                className="rounded-full bg-transparent"
+                deltaType="moderateIncrease"
+                isIncreasePositive={true}
+                size="xs"
+              >
+                +12.3%
+              </BadgeDelta>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="max-h-[380px] overflow-auto">
+              <Table>
+                <TableHeader className="sticky top-0 bg-card">
+                  <TableRow className="border-border/60 hover:bg-transparent">
+                    <TableHead className="h-10 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                      Email
+                    </TableHead>
+                    <TableHead className="h-10 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                      Status
+                    </TableHead>
+                    <TableHead className="h-10 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                      Created Date
+                    </TableHead>
+                    <TableHead className="h-10 text-right text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                      Value
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {totalClosedSessions && totalClosedSessions.length > 0 ? (
+                    totalClosedSessions.map((session) => (
+                      <TableRow
+                        key={session.id}
+                        className="border-border/50 transition-colors hover:bg-muted/30"
+                      >
+                        <TableCell className="py-3 text-[13px] font-medium">
+                          {session.customer_details?.email || "—"}
+                        </TableCell>
+                        <TableCell className="py-3">
+                          <Badge
+                            variant="outline"
+                            className="border-emerald-500/25 bg-emerald-500/10 text-[11px] font-medium text-emerald-500"
+                          >
+                            Paid
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="py-3 text-xs text-muted-foreground tabular-nums">
+                          {new Date(session.created).toLocaleDateString()}
+                        </TableCell>
+                        <TableCell className="py-3 text-right text-[13px] font-medium tabular-nums">
+                          <span className="mr-1 text-xs text-muted-foreground">
+                            {currency}
+                          </span>
+                          <span className="text-emerald-500">
+                            {session.amount_total}
+                          </span>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell
+                        colSpan={4}
+                        className="py-12 text-center text-xs text-muted-foreground"
+                      >
+                        No completed transactions yet.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </BlurPage>
   );

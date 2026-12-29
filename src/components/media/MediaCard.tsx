@@ -1,4 +1,5 @@
 "use client";
+
 import { Media } from "@prisma/client";
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
@@ -7,7 +8,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -22,7 +22,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Copy, MoreHorizontal, Trash, X } from "lucide-react";
+import { Copy, MoreHorizontal, Trash2, X } from "lucide-react";
 import Image from "next/image";
 import { deleteMedia, saveActivityLogsNotification } from "@/lib/queries";
 import { toast } from "sonner";
@@ -36,84 +36,93 @@ const MediaCard = ({ file }: Props) => {
   return (
     <AlertDialog>
       <DropdownMenu>
-        <article className="border w-full rounded-lg bg-slate-900 overflow-hidden">
+        <article className="group overflow-hidden rounded-xl border border-border/60 bg-card/80 transition-all duration-150 hover:border-border hover:bg-card">
           <Dialog.Root>
             <Dialog.Trigger asChild>
-              <div className="relative w-full h-40 cursor-pointer">
+              <div className="relative aspect-video w-full cursor-pointer overflow-hidden bg-muted/40">
                 <Image
                   src={file.link}
-                  alt="preview image"
-                  layout="fill"
-                  objectFit="cover"
-                  className="rounded-t-lg"
+                  alt={file.name}
+                  fill
+                  sizes="(max-width: 768px) 100vw, 320px"
+                  className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                 />
               </div>
             </Dialog.Trigger>
             <Dialog.Portal>
-              <Dialog.Overlay className="fixed inset-0 bg-black bg-opacity-50 z-50" />
-              <Dialog.Content className="fixed inset-0 m-auto flex justify-center items-center max-w-3xl w-full p-4 z-50">
-                <div className="relative w-full h-full bg-white rounded-lg overflow-hidden">
+              <Dialog.Overlay className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm" />
+              <Dialog.Content className="fixed inset-4 z-50 m-auto flex max-h-[85vh] max-w-4xl items-center justify-center rounded-xl border border-border/60 bg-card p-3 shadow-2xl">
+                <div className="relative h-full w-full min-h-[300px]">
                   <Image
                     src={file.link}
-                    alt="full size image"
-                    layout="fill"
-                    objectFit="contain"
+                    alt={file.name}
+                    fill
+                    className="object-contain"
                   />
-                  <Dialog.Close className="absolute top-2 right-2 text-white bg-black bg-opacity-50 rounded-full p-1">
-                    <X />
-                  </Dialog.Close>
                 </div>
+                <Dialog.Close className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-md border border-border/60 bg-background/80 text-foreground transition-colors hover:bg-muted">
+                  <X className="h-4 w-4" />
+                </Dialog.Close>
               </Dialog.Content>
             </Dialog.Portal>
           </Dialog.Root>
-          <p className="opacity-0 h-0 w-0">{file.name}</p>
-          <div className="p-4 relative">
-            <p className="text-muted-foreground">
-              {file.createdAt.toDateString()}
-            </p>
-            <p>{file.name}</p>
-            <div className="absolute top-4 right-4 p-[1px] cursor-pointer">
-              <DropdownMenuTrigger>
-                <MoreHorizontal />
-              </DropdownMenuTrigger>
+
+          <div className="flex items-start justify-between gap-2 p-3">
+            <div className="min-w-0 space-y-0.5">
+              <p className="truncate text-[13px] font-medium text-foreground">
+                {file.name}
+              </p>
+              <p className="text-[11px] text-muted-foreground tabular-nums">
+                {new Date(file.createdAt).toLocaleDateString()}
+              </p>
             </div>
+
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label="File actions"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </button>
+            </DropdownMenuTrigger>
           </div>
 
-          <DropdownMenuContent className="z-50">
-            <DropdownMenuLabel>Menu</DropdownMenuLabel>
-            <DropdownMenuSeparator />
+          <DropdownMenuContent align="end" className="w-44 z-50">
             <DropdownMenuItem
-              className="flex gap-2"
+              className="flex items-center gap-2 text-xs"
               onClick={() => {
                 navigator.clipboard.writeText(file.link);
-                toast("Copied To Clipboard");
+                toast("Copied to clipboard");
               }}
             >
-              <Copy size={15} /> Copy Image Link
+              <Copy className="h-3.5 w-3.5" />
+              Copy image link
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <AlertDialogTrigger asChild>
-              <DropdownMenuItem className="flex gap-2">
-                <Trash size={15} /> Delete File
+              <DropdownMenuItem className="flex items-center gap-2 text-xs text-destructive focus:text-destructive">
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete file
               </DropdownMenuItem>
             </AlertDialogTrigger>
           </DropdownMenuContent>
         </article>
       </DropdownMenu>
-      <AlertDialogContent>
+
+      <AlertDialogContent className="border-border/70 bg-card">
         <AlertDialogHeader>
-          <AlertDialogTitle className="text-left">
-            Are you absolutely sure?
-          </AlertDialogTitle>
-          <AlertDialogDescription className="text-left">
-            Are you sure you want to delete this file? All subaccount using this
-            file will no longer have access to it!
+          <AlertDialogTitle>Delete &ldquo;{file.name}&rdquo;?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This file will be permanently removed and any funnel pages linking
+            to it will no longer be able to load it.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter className="flex items-center">
-          <AlertDialogCancel className="mb-2">Cancel</AlertDialogCancel>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
             disabled={loading}
-            className="bg-destructive hover:bg-destructive"
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             onClick={async () => {
               setLoading(true);
               const response = await deleteMedia(file.id);
@@ -122,8 +131,8 @@ const MediaCard = ({ file }: Props) => {
                 description: `Deleted a media file | ${response?.name}`,
                 subAccountId: response.subAccountId,
               });
-              toast("Deleted File", {
-                description: "Successfully deleted the file",
+              toast("Deleted file", {
+                description: "Successfully removed the media asset.",
               });
               setLoading(false);
               router.refresh();
