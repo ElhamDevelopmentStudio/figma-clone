@@ -396,8 +396,8 @@ model Notification {
 }
 
 enum Plan {
-  price_1UrvbkDlY7f9NxzhiMuZ1IML
-  price_1UrvbkDlY7f9NxzhM5NeKmCn
+  price_1Urx1NRUHcaPYb1g7pyXgJic
+  price_1Urx1ORUHcaPYb1gePXyX4xi
 }
 
 model Subscription {

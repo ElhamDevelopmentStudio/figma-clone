@@ -50,22 +50,35 @@ const BillingPage = async (props: Props) => {
     (c) => c.priceId === agencySubscription?.Subscription?.priceId
   );
 
-  const charges = await stripe.charges.list({
-    limit: 50,
-    customer: agencySubscription?.customerId,
-  });
+  let chargesData: {
+    description: string | null;
+    id: string;
+    date: string;
+    status: string;
+    amount: string;
+  }[] = [];
 
-  const allCharges = [
-    ...charges.data.map((charge) => ({
-      description: charge.description,
-      id: charge.id,
-      date: `${new Date(charge.created * 1000).toLocaleTimeString()} ${new Date(
-        charge.created * 1000
-      ).toLocaleDateString()}`,
-      status: "Paid",
-      amount: `$${charge.amount / 100}`,
-    })),
-  ];
+  if (agencySubscription?.customerId) {
+    try {
+      const charges = await stripe.charges.list({
+        limit: 50,
+        customer: agencySubscription.customerId,
+      });
+      chargesData = charges.data.map((charge) => ({
+        description: charge.description,
+        id: charge.id,
+        date: `${new Date(charge.created * 1000).toLocaleTimeString()} ${new Date(
+          charge.created * 1000
+        ).toLocaleDateString()}`,
+        status: "Paid",
+        amount: `$${charge.amount / 100}`,
+      }));
+    } catch {
+      chargesData = [];
+    }
+  }
+
+  const allCharges = chargesData;
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-8 px-2 py-2 sm:px-4 md:px-6 pb-12">
