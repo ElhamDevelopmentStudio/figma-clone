@@ -1,3 +1,4 @@
+import { PageContainer, PageHeader } from "@/components/global/PageHeader";
 import { db } from "@/lib/db";
 import React from "react";
 import DataTable from "./DataTable";
@@ -36,21 +37,27 @@ const TeamPage = async (props: Props) => {
     },
   });
 
-  if (!agencyDetails) return;
+  if (!agencyDetails) return null;
 
   return (
-    <DataTable
-      actionButtonText={
-        <>
-          <Plus size={15} />
-          Add
-        </>
-      }
-      modalChildren={<SendInvitation agencyId={agencyDetails.id} />}
-      filterValue="name"
-      columns={columns}
-      data={teamMembers}
-    ></DataTable>
+    <PageContainer className="pb-12">
+      <PageHeader
+        title="Team"
+        description="Manage agency members, roles, and sub account access permissions."
+      />
+      <DataTable
+        actionButtonText={
+          <>
+            <Plus className="h-3.5 w-3.5" />
+            Invite Member
+          </>
+        }
+        modalChildren={<SendInvitation agencyId={agencyDetails.id} />}
+        filterValue="name"
+        columns={columns}
+        data={teamMembers}
+      />
+    </PageContainer>
   );
 };
 

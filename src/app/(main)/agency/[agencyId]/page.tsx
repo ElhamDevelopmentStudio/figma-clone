@@ -101,108 +101,161 @@ const Page = async (
   }
 
   return (
-    <div className="relative h-full">
-      {" "}
+    <div className="mx-auto w-full max-w-7xl space-y-6 px-2 py-2 sm:px-4 md:px-6 pb-10">
+      {/* Header */}
+      <div className="flex flex-col gap-3 border-b border-border/60 pb-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            Dashboard
+          </h1>
+          <p className="text-[13px] text-muted-foreground">
+            Revenue, pipeline velocity, and client growth for {currentYear}.
+          </p>
+        </div>
+        <Link
+          href={`/agency/${agencyDetails.id}/launchpad`}
+          className="inline-flex h-8 w-fit items-center gap-1.5 rounded-md border border-border/60 bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted/70"
+        >
+          <ClipboardIcon />
+          Launchpad
+        </Link>
+      </div>
+
+      {/* Inline Stripe Banner when not connected */}
       {!agencyDetails.connectAccountId && (
-        <div className="absolute -top-10 -left-10 right-0 bottom-0 z-30 flex items-center justify-center backdrop-blur-md bg-background/50">
-          <Card>
-            <CardHeader>
-              <CardTitle>Connect Your Stripe</CardTitle>
-              <CardDescription>
-                You need to connect your stripe account to see metrics
-              </CardDescription>
-              <Link
-                href={`/agency/${agencyDetails.id}/launchpad`}
-                className="p-2 w-fit bg-secondary text-white rounded-md flex items-center gap-2"
-              >
-                <ClipboardIcon />
-                Launch Pad
-              </Link>
-            </CardHeader>
-          </Card>
+        <div className="flex flex-col justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] px-4 py-3.5 sm:flex-row sm:items-center">
+          <div className="space-y-0.5">
+            <p className="text-sm font-medium text-foreground">
+              Connect Stripe to unlock live revenue metrics
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Link your Stripe Connect account in Launchpad to sync checkout
+              sessions, conversion rates, and payouts.
+            </p>
+          </div>
+          <Link
+            href={`/agency/${agencyDetails.id}/launchpad`}
+            className="inline-flex h-8 shrink-0 items-center justify-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            Connect Stripe
+          </Link>
         </div>
       )}
-      <h1 className="text-4xl">Dashboard</h1>
-      <Separator className=" my-6" />
-      <div className="flex flex-col gap-4 pb-6">
-        <div className="flex gap-4 flex-col xl:!flex-row">
-          <Card className="flex-1 relative">
-            <CardHeader>
-              <CardDescription>Income</CardDescription>
-              <CardTitle className="text-4xl">
-                {net ? `${currency} ${net.toFixed(2)}` : `$0.00`}
-              </CardTitle>
-              <small className="text-xs text-muted-foreground">
-                For the year {currentYear}
-              </small>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              Total revenue generated as reflected in your stripe dashboard.
-            </CardContent>
-            <DollarSign className="absolute right-4 top-4 text-muted-foreground" />
-          </Card>
-          <Card className="flex-1 relative">
-            <CardHeader>
-              <CardDescription>Potential Income</CardDescription>
-              <CardTitle className="text-4xl">
-                {potentialIncome
-                  ? `${currency} ${potentialIncome.toFixed(2)}`
-                  : `$0.00`}
-              </CardTitle>
-              <small className="text-xs text-muted-foreground">
-                For the year {currentYear}
-              </small>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              This is how much you can close.
-            </CardContent>
-            <DollarSign className="absolute right-4 top-4 text-muted-foreground" />
-          </Card>
-          <Card className="flex-1 relative">
-            <CardHeader>
-              <CardDescription>Active Clients</CardDescription>
-              <CardTitle className="text-4xl">{subaccounts.length}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              Reflects the number of sub accounts you own and manage.
-            </CardContent>
-            <Contact2 className="absolute right-4 top-4 text-muted-foreground" />
-          </Card>
-          <Card className="flex-1 relative">
-            <CardHeader>
-              <CardTitle>Agency Goal</CardTitle>
-              <CardDescription>
-                <p className="mt-2">
-                  Reflects the number of sub accounts you want to own and
-                  manage.
-                </p>
-              </CardDescription>
-            </CardHeader>
-            <CardFooter>
-              <div className="flex flex-col w-full">
-                <div className="flex justify-between items-center">
-                  <span className="text-muted-foreground text-sm">
-                    Current: {subaccounts.length}
-                  </span>
-                  <span className="text-muted-foreground text-sm">
-                    Goal: {agencyDetails.goal}
-                  </span>
-                </div>
-                <Progress
-                  value={(subaccounts.length / agencyDetails.goal) * 100}
-                />
-              </div>
-            </CardFooter>
-            <Goal className="absolute right-4 top-4 text-muted-foreground" />
-          </Card>
-        </div>
-        <div className="flex gap-4 xl:!flex-row flex-col">
-          <Card className="p-4 flex-1">
-            <CardHeader>
-              <CardTitle>Transaction History</CardTitle>
-            </CardHeader>
+
+      {/* KPI Strip */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Card className="border-border/60 bg-card/80 shadow-none">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardDescription className="text-xs font-medium">
+              Net Income
+            </CardDescription>
+            <div className="flex h-7 w-7 items-center justify-center rounded-md border border-border/60 bg-muted/40 text-muted-foreground">
+              <DollarSign className="h-3.5 w-3.5" />
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-1">
+            <div className="text-2xl font-semibold tracking-tight tabular-nums">
+              {net ? `${currency} ${net.toFixed(2)}` : `$0.00`}
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Settled revenue for {currentYear}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/60 bg-card/80 shadow-none">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardDescription className="text-xs font-medium">
+              Potential Income
+            </CardDescription>
+            <div className="flex h-7 w-7 items-center justify-center rounded-md border border-border/60 bg-muted/40 text-muted-foreground">
+              <DollarSign className="h-3.5 w-3.5" />
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-1">
+            <div className="text-2xl font-semibold tracking-tight tabular-nums">
+              {potentialIncome
+                ? `${currency} ${potentialIncome.toFixed(2)}`
+                : `$0.00`}
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Open checkout sessions in {currentYear}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/60 bg-card/80 shadow-none">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardDescription className="text-xs font-medium">
+              Active Clients
+            </CardDescription>
+            <div className="flex h-7 w-7 items-center justify-center rounded-md border border-border/60 bg-muted/40 text-muted-foreground">
+              <Contact2 className="h-3.5 w-3.5" />
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-1">
+            <div className="text-2xl font-semibold tracking-tight tabular-nums">
+              {subaccounts.length}
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Sub accounts managed by your agency
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/60 bg-card/80 shadow-none">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardDescription className="text-xs font-medium">
+              Agency Goal
+            </CardDescription>
+            <div className="flex h-7 w-7 items-center justify-center rounded-md border border-border/60 bg-muted/40 text-muted-foreground">
+              <Goal className="h-3.5 w-3.5" />
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-2.5">
+            <div className="flex items-baseline justify-between">
+              <span className="text-2xl font-semibold tracking-tight tabular-nums">
+                {subaccounts.length}
+                <span className="text-sm font-normal text-muted-foreground">
+                  {" "}
+                  / {agencyDetails.goal}
+                </span>
+              </span>
+              <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
+                {Math.min(
+                  100,
+                  Math.round(
+                    (subaccounts.length / Math.max(1, agencyDetails.goal)) * 100
+                  )
+                )}
+                %
+              </span>
+            </div>
+            <Progress
+              className="h-1.5"
+              value={Math.min(
+                100,
+                (subaccounts.length / Math.max(1, agencyDetails.goal)) * 100
+              )}
+            />
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Charts Row */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <Card className="border-border/60 bg-card/80 shadow-none xl:col-span-2">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">
+              Transaction History
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Completed and pending Stripe checkout volume
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-2">
             <AreaChart
-              className="text-sm stroke-primary"
+              className="h-72 text-xs stroke-primary"
               data={[
                 ...(totalClosedSessions || []),
                 ...(totalPendingSessions || []),
@@ -210,43 +263,51 @@ const Page = async (
               index="created"
               categories={["amount_total"]}
               colors={["primary"]}
-              yAxisWidth={30}
+              yAxisWidth={40}
               showAnimation={true}
             />
-          </Card>
-          <Card className="xl:w-[400px] w-full">
-            <CardHeader>
-              <CardTitle>Conversions</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <CircleProgress
-                value={closingRate}
-                description={
-                  <>
-                    {sessions && (
-                      <div className="flex flex-col">
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/60 bg-card/80 shadow-none">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Conversions</CardTitle>
+            <CardDescription className="text-xs">
+              Checkout completion rate
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-4">
+            <CircleProgress
+              value={Number.isFinite(closingRate) ? closingRate : 0}
+              description={
+                <div className="mt-4 grid w-full grid-cols-2 gap-3 pt-2">
+                  {sessions && (
+                    <div className="rounded-lg border border-border/50 bg-muted/20 p-2.5">
+                      <p className="text-[11px] text-muted-foreground">
                         Abandoned
-                        <div className="flex gap-2">
-                          <ShoppingCart className="text-rose-700" />
-                          {sessions.length}
-                        </div>
+                      </p>
+                      <div className="mt-1 flex items-center gap-1.5 text-sm font-semibold tabular-nums">
+                        <ShoppingCart className="h-3.5 w-3.5 text-rose-500" />
+                        {sessions.length}
                       </div>
-                    )}
-                    {totalClosedSessions && (
-                      <div className="felx flex-col">
+                    </div>
+                  )}
+                  {totalClosedSessions && (
+                    <div className="rounded-lg border border-border/50 bg-muted/20 p-2.5">
+                      <p className="text-[11px] text-muted-foreground">
                         Won Carts
-                        <div className="flex gap-2">
-                          <ShoppingCart className="text-emerald-700" />
-                          {totalClosedSessions.length}
-                        </div>
+                      </p>
+                      <div className="mt-1 flex items-center gap-1.5 text-sm font-semibold tabular-nums">
+                        <ShoppingCart className="h-3.5 w-3.5 text-emerald-500" />
+                        {totalClosedSessions.length}
                       </div>
-                    )}
-                  </>
-                }
-              />
-            </CardContent>
-          </Card>
-        </div>
+                    </div>
+                  )}
+                </div>
+              }
+            />
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

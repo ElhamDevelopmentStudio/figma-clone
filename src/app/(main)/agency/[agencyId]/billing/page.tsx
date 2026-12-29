@@ -68,125 +68,164 @@ const BillingPage = async (props: Props) => {
   ];
 
   return (
-    <>
-      <h1 className="text-4xl p-4">Billing</h1>
-      <Separator className="mb-6" />
-      <h2 className="text-2xl p-4">Current Plan</h2>
-      <div className="flex flex-col lg:!flex-row justify-between gap-8">
-        <PricingCard
-          planExists={agencySubscription?.Subscription?.active === true}
-          prices={prices.data}
-          customerId={agencySubscription?.customerId || ""}
-          amt={
-            agencySubscription?.Subscription?.active === true
-              ? currentPlanDetails?.price || "0$"
-              : "0$"
-          }
-          buttonCta={
-            agencySubscription?.Subscription?.active === true
-              ? "Change Plan"
-              : "Get Started"
-          }
-          highlightDescription="Want to modify your plan? You can do it here. If you have further questions contact support@projex.com"
-          highlightTitle="Plan Options"
-          description={
-            agencySubscription?.Subscription?.active === true
-              ? currentPlanDetails?.description || "Let's get started!"
-              : "Let's get started! pick a plan that works best for you."
-          }
-          duration="/ month"
-          features={
-            agencySubscription?.Subscription?.active === true
-              ? currentPlanDetails?.features ||
-                pricingCards.find((pricing) => pricing.title === "Starter")
-                  ?.features ||
-                []
-              : currentPlanDetails?.features ||
-                pricingCards.find((pricing) => pricing.title === "Starter")
-                  ?.features ||
-                []
-          }
-          title={
-            agencySubscription?.Subscription?.active === true
-              ? currentPlanDetails?.title || "Starter"
-              : "Starter"
-          }
-        />
-        {addOns.data.map((addOn) => (
+    <div className="mx-auto w-full max-w-7xl space-y-8 px-2 py-2 sm:px-4 md:px-6 pb-12">
+      <div className="space-y-1 border-b border-border/60 pb-5">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+          Billing
+        </h1>
+        <p className="text-[13px] text-muted-foreground">
+          Manage your agency subscription, add-ons, and invoice history.
+        </p>
+      </div>
+
+      {/* Current Plan & Add-ons */}
+      <section className="space-y-3">
+        <h2 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          Current Plan & Add-ons
+        </h2>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <PricingCard
             planExists={agencySubscription?.Subscription?.active === true}
             prices={prices.data}
             customerId={agencySubscription?.customerId || ""}
-            key={addOn.id}
             amt={
-              //@ts-ignore
-              addOn.default_price?.unit_amount
-                ? //@ts-ignore
-                  `$${addOn.default_price.unit_amount / 100}`
+              agencySubscription?.Subscription?.active === true
+                ? currentPlanDetails?.price || "$0"
                 : "$0"
             }
-            buttonCta="Subscribe"
-            description="Dedicated support line & teams channel for support"
+            buttonCta={
+              agencySubscription?.Subscription?.active === true
+                ? "Change Plan"
+                : "Upgrade Plan"
+            }
+            highlightDescription="Modify your subscription tier at any time. Questions? Contact support@projex.com."
+            highlightTitle="Plan Options"
+            description={
+              agencySubscription?.Subscription?.active === true
+                ? currentPlanDetails?.description || "Your active agency plan."
+                : "Pick a plan that scales with your agency."
+            }
             duration="/ month"
-            features={[]}
-            title={"24/7 priority support"}
-            highlightTitle="Get support now!"
-            highlightDescription="Get priority support and skip the long long with the click of a button."
+            features={
+              agencySubscription?.Subscription?.active === true
+                ? currentPlanDetails?.features ||
+                  pricingCards.find((pricing) => pricing.title === "Starter")
+                    ?.features ||
+                  []
+                : pricingCards.find((pricing) => pricing.title === "Starter")
+                    ?.features || []
+            }
+            title={
+              agencySubscription?.Subscription?.active === true
+                ? currentPlanDetails?.title || "Starter"
+                : "Starter"
+            }
           />
-        ))}
-      </div>
-      <h2 className="text-2xl mb-4">Payment History</h2>
-      <Table className="bg-card rounded-md">
-        <TableHeader>
-          <TableRow>
-            <TableHead>Description</TableHead>
-            <TableHead>Date</TableHead>
-            <TableHead>Paid</TableHead>
-            <TableHead>Amount</TableHead>
-            <TableHead>Invoice ID</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {!!allCharges.length &&
-            allCharges.map((charge) => (
-              <TableRow key={charge.id}>
-                <TableCell>{charge.description}</TableCell>
-                <TableCell>
-                  {format(new Date(charge.date), "dd/MM/yyyy hh:mm a")}
-                </TableCell>
-                <TableCell>
-                  <Badge
-                    className={cn({
-                      "bg-emerald-500 text-white":
-                        charge.status.toLowerCase() === "paid",
-                      "bg-orange-600 text-white":
-                        charge.status.toLowerCase() === "pending",
-                      "bg-destructive text-white":
-                        charge.status.toLowerCase() === "failed",
-                    })}
-                  >
-                    {charge.status.toUpperCase()}
-                  </Badge>
-                </TableCell>
-                <TableCell>{charge.amount + ".00"}</TableCell>
-                <TableCell className="text-muted-foreground">
-                  {charge.id}
-                </TableCell>
+          {addOns.data.map((addOn) => (
+            <PricingCard
+              planExists={agencySubscription?.Subscription?.active === true}
+              prices={prices.data}
+              customerId={agencySubscription?.customerId || ""}
+              key={addOn.id}
+              amt={
+                //@ts-ignore
+                addOn.default_price?.unit_amount
+                  ? //@ts-ignore
+                    `$${addOn.default_price.unit_amount / 100}`
+                  : "$0"
+              }
+              buttonCta="Subscribe"
+              description="Dedicated support line & shared Slack/Teams channel."
+              duration="/ month"
+              features={[
+                "Direct engineering support",
+                "Priority bug & feature triage",
+              ]}
+              title="24/7 Priority Support"
+              highlightTitle="Priority Support Add-on"
+              highlightDescription="Skip the queue with dedicated support whenever your agency needs help."
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* Payment History */}
+      <section className="space-y-3">
+        <h2 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          Payment History
+        </h2>
+        <div className="overflow-hidden rounded-xl border border-border/60 bg-card/80">
+          <Table>
+            <TableHeader>
+              <TableRow className="border-border/60 hover:bg-transparent">
+                <TableHead className="h-10 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Description
+                </TableHead>
+                <TableHead className="h-10 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Date
+                </TableHead>
+                <TableHead className="h-10 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Status
+                </TableHead>
+                <TableHead className="h-10 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Amount
+                </TableHead>
+                <TableHead className="h-10 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Invoice ID
+                </TableHead>
               </TableRow>
-            ))}
-          {!allCharges.length && (
-            <TableRow>
-              <TableCell
-                colSpan={5}
-                className="text-center py-14 text-muted-foreground"
-              >
-                No charges found.
-              </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </Table>
-    </>
+            </TableHeader>
+            <TableBody>
+              {!!allCharges.length &&
+                allCharges.map((charge) => (
+                  <TableRow
+                    key={charge.id}
+                    className="border-border/50 transition-colors hover:bg-muted/30"
+                  >
+                    <TableCell className="py-3 text-[13px] font-medium">
+                      {charge.description || "Subscription payment"}
+                    </TableCell>
+                    <TableCell className="py-3 text-xs text-muted-foreground tabular-nums">
+                      {format(new Date(charge.date), "dd MMM yyyy, hh:mm a")}
+                    </TableCell>
+                    <TableCell className="py-3">
+                      <Badge
+                        variant="outline"
+                        className={cn("text-[11px] font-medium", {
+                          "border-emerald-500/25 bg-emerald-500/10 text-emerald-500":
+                            charge.status.toLowerCase() === "paid",
+                          "border-amber-500/25 bg-amber-500/10 text-amber-500":
+                            charge.status.toLowerCase() === "pending",
+                          "border-destructive/30 bg-destructive/10 text-destructive":
+                            charge.status.toLowerCase() === "failed",
+                        })}
+                      >
+                        {charge.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="py-3 text-[13px] font-medium tabular-nums">
+                      {charge.amount}.00
+                    </TableCell>
+                    <TableCell className="py-3 font-mono text-xs text-muted-foreground">
+                      {charge.id}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              {!allCharges.length && (
+                <TableRow>
+                  <TableCell
+                    colSpan={5}
+                    className="py-12 text-center text-xs text-muted-foreground"
+                  >
+                    No charges recorded yet.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </section>
+    </div>
   );
 };
 

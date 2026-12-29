@@ -32,7 +32,8 @@ const CreateSubAccount = ({ user, id, className }: Props) => {
 
   return (
     <Button
-      className={twMerge("w-full flex gap-4", className)}
+      size="sm"
+      className={twMerge("flex items-center gap-1.5", className)}
       onClick={() => {
         setOpen(
           <CustomModal
@@ -48,8 +49,8 @@ const CreateSubAccount = ({ user, id, className }: Props) => {
         );
       }}
     >
-      <PlusCircleIcon size={15} />
-      Create Sub Account
+      <PlusCircleIcon className="h-3.5 w-3.5" />
+      New Sub Account
     </Button>
   );
 };

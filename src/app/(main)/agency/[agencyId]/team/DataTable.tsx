@@ -1,4 +1,5 @@
 "use client";
+
 import React from "react";
 import {
   Table,
@@ -8,7 +9,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-
 import {
   ColumnDef,
   flexRender,
@@ -29,6 +29,7 @@ interface DataTableProps<TData, TValue> {
   actionButtonText?: React.ReactNode;
   modalChildren?: React.ReactNode;
 }
+
 export default function DataTable<TData, TValue>({
   columns,
   data,
@@ -43,57 +44,66 @@ export default function DataTable<TData, TValue>({
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
   });
+
   return (
-    <>
-      <div className="flex items-center justify-between">
-        <div className="flex items-center py-4 gap-2">
-          <Search />
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full max-w-sm">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search Name..."
+            placeholder="Search members..."
             value={
               (table.getColumn(filterValue)?.getFilterValue() as string) ?? ""
             }
             onChange={(event) => {
               table.getColumn(filterValue)?.setFilterValue(event.target.value);
             }}
-            className="h-12"
+            className="h-9 pl-9 text-xs border-border/60 bg-card/60"
           />
         </div>
-        <Button
-          className="flex gap-2"
-          onClick={() => {
-            if (modalChildren) {
-              setOpen(
-                <CustomModal
-                  title="Add a team member"
-                  subheading="Send an invitation"
-                >
-                  {modalChildren}
-                </CustomModal>
-              );
-            }
-          }}
-        >
-          {actionButtonText}
-        </Button>
+        {actionButtonText && (
+          <Button
+            size="sm"
+            className="h-8 gap-1.5 px-3 text-xs w-fit"
+            onClick={() => {
+              if (modalChildren) {
+                setOpen(
+                  <CustomModal
+                    title="Add a team member"
+                    subheading="Send an invitation"
+                  >
+                    {modalChildren}
+                  </CustomModal>
+                );
+              }
+            }}
+          >
+            {actionButtonText}
+          </Button>
+        )}
       </div>
-      <div className="border bg-background rounded-lg">
+
+      <div className="overflow-hidden rounded-xl border border-border/60 bg-card/80">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => {
-                  return (
-                    <TableHead key={header.id}>
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(
-                            header.column.columnDef.header,
-                            header.getContext()
-                          )}
-                    </TableHead>
-                  );
-                })}
+              <TableRow
+                key={headerGroup.id}
+                className="border-border/60 hover:bg-transparent"
+              >
+                {headerGroup.headers.map((header) => (
+                  <TableHead
+                    key={header.id}
+                    className="h-10 text-[11px] font-medium uppercase tracking-wider text-muted-foreground"
+                  >
+                    {header.isPlaceholder
+                      ? null
+                      : flexRender(
+                          header.column.columnDef.header,
+                          header.getContext()
+                        )}
+                  </TableHead>
+                ))}
               </TableRow>
             ))}
           </TableHeader>
@@ -103,9 +113,10 @@ export default function DataTable<TData, TValue>({
                 <TableRow
                   key={row.id}
                   data-state={row.getIsSelected() && "selected"}
+                  className="border-border/50 transition-colors hover:bg-muted/30"
                 >
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
+                    <TableCell key={cell.id} className="py-3 text-[13px]">
                       {flexRender(
                         cell.column.columnDef.cell,
                         cell.getContext()
@@ -118,15 +129,15 @@ export default function DataTable<TData, TValue>({
               <TableRow>
                 <TableCell
                   colSpan={columns.length}
-                  className="h-24 text-center"
+                  className="h-28 text-center text-xs text-muted-foreground"
                 >
-                  No Results.
+                  No team members found.
                 </TableCell>
               </TableRow>
             )}
           </TableBody>
         </Table>
       </div>
-    </>
+    </div>
   );
 }
