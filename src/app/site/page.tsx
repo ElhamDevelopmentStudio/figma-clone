@@ -1,375 +1,228 @@
 import React from "react";
 import Link from "next/link";
+import Image from "next/image";
+import { ArrowRight, Check } from "lucide-react";
 import { pricingCards } from "@/lib/constants";
 import { constructMetadata } from "@/lib/utils";
 
-const SERIF = {
-  fontFamily: 'Georgia, Cambria, "Times New Roman", Times, serif',
-};
-
-const FEATURES = [
-  {
-    title: "Separate client sub-accounts",
-    body: "Every client gets their own isolated workspace with its own pages, contacts, pipelines, and media folder. No accidental edits across accounts.",
-  },
-  {
-    title: "Visual page & funnel builder",
-    body: "Drop in sections, text, lead forms, videos, and checkout blocks. Publish straight to a client subdomain without wrestling with themes or FTP.",
-  },
-  {
-    title: "Simple Kanban deal pipelines",
-    body: "Keep track of incoming leads and client projects across columns. Drag cards between lanes and see the total value sitting in each stage.",
-  },
-  {
-    title: "Built-in Stripe Connect checkout",
-    body: "Connect your agency or client Stripe account, create one-time or recurring products right inside Projex, and let customers pick what they want to buy.",
-  },
-  {
-    title: "Client media library",
-    body: "Upload logos, photos, and assets once per sub-account and reuse them across any funnel page without re-uploading.",
-  },
-  {
-    title: "Team invites & plain activity logs",
-    body: "Invite teammates, grant access only to the sub-accounts they work on, and check a straightforward chronological log of recent changes.",
-  },
-];
-
 const FAQS = [
   {
-    q: "Do I need a credit card to try it?",
-    a: "No. The Starter plan is free and includes up to 3 client sub-accounts, 2 team members, and unlimited pipelines. Upgrade only when you outgrow it.",
+    q: "Can I start without a credit card?",
+    a: "Yes. The Starter plan is free and includes up to 3 client sub-accounts, 2 team members, and unlimited pipelines. Upgrade whenever you need more room.",
   },
   {
-    q: "Can my clients see each other's data?",
-    a: "Never. Each sub-account has its own permissions, contacts, funnels, media, and Stripe connection. Team members only see sub-accounts you explicitly enable for them.",
+    q: "Are client workspaces completely separate?",
+    a: "Yes. Each sub-account has its own funnels, media library, contacts, deal pipelines, and Stripe connection. Staff only see the sub-accounts you grant them access to.",
   },
   {
-    q: "How does Stripe checkout work?",
-    a: "You connect your own Stripe account through Stripe Connect OAuth. Payments go directly to the connected account, and you can create products right from the funnel settings tab.",
+    q: "How does Stripe checkout work for my clients?",
+    a: "Connect a Stripe account via Stripe Connect OAuth, create one-time or recurring products right inside Projex, and let customers pick one, multiple, or all items at checkout.",
   },
   {
-    q: "Is this another bloated WordPress setup?",
-    a: "No plugins to update, no PHP version mismatches, and no third-party checkout extensions breaking after an update. It's one self-contained web app.",
+    q: "How are client websites published?",
+    a: "Every funnel gets its own subdomain URL out of the box. Hit Save in the visual editor and your changes are live immediately.",
   },
 ];
 
 const HomePage: React.FC = () => {
   return (
-    <div
-      className="min-h-screen bg-[#f6f5f0] text-[#222220]"
-      style={{
-        fontFamily:
-          '-apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif',
-      }}
-    >
+    <div className="min-h-screen bg-white text-zinc-950 antialiased selection:bg-emerald-100 selection:text-emerald-950">
       {/* Hero */}
-      <section className="border-b border-[#d5d2c8] bg-gradient-to-b from-[#ffffff] to-[#f6f5f0]">
-        <div className="mx-auto max-w-5xl px-4 py-12 sm:py-16">
+      <section className="relative border-b border-zinc-200/80 bg-gradient-to-b from-white via-white to-[#F7F7F5]">
+        <div className="mx-auto max-w-6xl px-5 pt-16 pb-20 sm:px-8 sm:pt-24 sm:pb-28">
           <div className="mx-auto max-w-3xl text-center">
-            <p className="mb-3 inline-block border border-[#d8d4c5] bg-[#fffdf2] px-2.5 py-0.5 text-[12px] text-[#5c5742]">
-              For small web agencies, freelancers &amp; studios managing multiple
-              clients
+            <p className="text-[13px] font-semibold uppercase tracking-[0.12em] text-emerald-700">
+              Multi-tenant CMS &amp; Agency CRM
             </p>
-            <h1
-              className="text-3xl font-bold leading-[1.18] tracking-tight text-[#191916] sm:text-5xl"
-              style={SERIF}
-            >
-              A plain, reliable CMS for running all your client sites in one
-              place.
+            <h1 className="mt-4 text-4xl font-semibold tracking-[-0.035em] leading-[1.08] text-zinc-950 sm:text-6xl">
+              Client websites, pipelines, and Stripe billing — in one place.
             </h1>
-            <p className="mx-auto mt-4 max-w-2xl text-[16px] leading-relaxed text-[#4f4e48]">
-              Build client funnels, manage lead pipelines, store media, and take
-              Stripe payments without juggling six subscriptions or maintaining
-              a pile of WordPress plugins.
+            <p className="mx-auto mt-5 max-w-2xl text-[17px] leading-[1.6] text-zinc-600 sm:text-[18px]">
+              Give every client their own workspace, visual page builder, CRM
+              board, and direct Stripe checkout without stitching together five
+              different subscriptions.
             </p>
 
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href="/agency"
-                className="inline-flex items-center justify-center rounded-[3px] border border-[#1b6136] bg-gradient-to-b from-[#2f9e5b] to-[#237a45] px-5 py-2.5 text-[15px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_1px_2px_rgba(0,0,0,0.14)] hover:from-[#298f51] hover:to-[#1e6b3c]"
+                className="inline-flex h-11 items-center gap-2 rounded-lg bg-zinc-950 px-6 text-[14.5px] font-medium text-white shadow-sm transition-colors hover:bg-zinc-800"
               >
-                Set up your agency — it&apos;s free
+                Start free workspace
+                <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href="#pricing"
-                className="inline-flex items-center justify-center rounded-[3px] border border-[#c5c1b4] bg-gradient-to-b from-[#ffffff] to-[#eeece4] px-5 py-2.5 text-[15px] font-medium text-[#2c2b27] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_1px_rgba(0,0,0,0.06)] hover:from-[#faf9f5] hover:to-[#e6e3d8]"
+                className="inline-flex h-11 items-center justify-center rounded-lg border border-zinc-300 bg-white px-6 text-[14.5px] font-medium text-zinc-800 transition-colors hover:border-zinc-400 hover:bg-zinc-50"
               >
-                See plans &amp; pricing &darr;
+                View pricing
               </Link>
             </div>
-            <p className="mt-2.5 text-[12px] text-[#757268]">
-              Takes about 2 minutes to start. No credit card required for
-              Starter.
+            <p className="mt-3.5 text-[13px] text-zinc-500">
+              Free Starter plan for up to 3 sub-accounts &middot; No credit card
+              required
             </p>
           </div>
 
-          {/* Static Old-School Browser Window Screenshot Mockup */}
-          <div className="mt-10 overflow-hidden rounded-[4px] border border-[#bdb9ac] bg-white shadow-[0_6px_22px_rgba(0,0,0,0.09)]">
-            {/* Browser chrome */}
-            <div className="flex items-center gap-3 border-b border-[#ccc8bc] bg-gradient-to-b from-[#eceae2] to-[#dfddd4] px-3 py-2">
-              <div className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full border border-[#b5b0a2] bg-[#d6d2c5]" />
-                <span className="h-2.5 w-2.5 rounded-full border border-[#b5b0a2] bg-[#d6d2c5]" />
-                <span className="h-2.5 w-2.5 rounded-full border border-[#b5b0a2] bg-[#d6d2c5]" />
-              </div>
-              <div className="flex-1 rounded-[2px] border border-[#c5c1b4] bg-white px-2.5 py-0.5 font-mono text-[11px] text-[#5c5a52]">
-                https://app.projex.app/agency/subaccounts
-              </div>
-              <span className="hidden sm:inline text-[11px] text-[#6e6b62]">
-                Logged in as Agency Owner
-              </span>
-            </div>
-
-            {/* App interior mockup */}
-            <div className="grid grid-cols-1 md:grid-cols-12">
-              {/* Classic grey left menu */}
-              <div className="border-b border-[#e2dfd5] bg-[#f4f3ee] p-4 md:col-span-3 md:border-r md:border-b-0">
-                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#7a776d]">
-                  Masoom Tech Agency
-                </p>
-                <ul className="space-y-1 text-[13px]">
-                  {[
-                    { label: "Overview", active: false },
-                    { label: "Client Sub-Accounts (3)", active: true },
-                    { label: "Team & Permissions", active: false },
-                    { label: "Agency Billing", active: false },
-                    { label: "Launchpad Setup", active: false },
-                  ].map((item) => (
-                    <li
-                      key={item.label}
-                      className={
-                        item.active
-                          ? "rounded-[2px] border border-[#c9d7e8] bg-[#e8f0fa] px-2.5 py-1.5 font-semibold text-[#1e4b85]"
-                          : "px-2.5 py-1.5 text-[#494842]"
-                      }
-                    >
-                      {item.label}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* Classic HTML table view */}
-              <div className="p-4 sm:p-5 md:col-span-9">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#e6e3da] pb-3">
-                  <div>
-                    <h2
-                      className="text-lg font-bold text-[#1f1f1c]"
-                      style={SERIF}
-                    >
-                      Client Sub-Accounts
-                    </h2>
-                    <p className="text-[12px] text-[#6b685f]">
-                      Click any client to open their funnel builder, CRM
-                      pipeline, or Stripe products.
-                    </p>
-                  </div>
-                  <span className="rounded-[2px] border border-[#1b6136] bg-[#2a8c50] px-2.5 py-1 text-[12px] font-semibold text-white">
-                    + New Client
-                  </span>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-[13px]">
-                    <thead>
-                      <tr className="border-b border-[#dcd8cc] bg-[#f8f7f3] text-[11px] uppercase tracking-wide text-[#6b685f]">
-                        <th className="px-3 py-2 font-semibold">Client Name</th>
-                        <th className="px-3 py-2 font-semibold">Subdomain</th>
-                        <th className="px-3 py-2 font-semibold">Stripe</th>
-                        <th className="px-3 py-2 font-semibold text-right">
-                          Active Funnels
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#ece9e0]">
-                      {[
-                        {
-                          name: "Northside Dental Clinic",
-                          sub: "northside.projex.app",
-                          stripe: "Connected",
-                          funnels: "4 pages",
-                        },
-                        {
-                          name: "Bakersfield Roofing Co.",
-                          sub: "bakersfield.projex.app",
-                          stripe: "Connected",
-                          funnels: "2 pages",
-                        },
-                        {
-                          name: "Kestrel Print Shop",
-                          sub: "kestrel.projex.app",
-                          stripe: "Pending",
-                          funnels: "1 page",
-                        },
-                      ].map((row) => (
-                        <tr key={row.name} className="hover:bg-[#faf9f5]">
-                          <td className="px-3 py-2.5 font-semibold text-[#235293] underline">
-                            {row.name}
-                          </td>
-                          <td className="px-3 py-2.5 font-mono text-[12px] text-[#5c5a52]">
-                            {row.sub}
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <span
-                              className={
-                                row.stripe === "Connected"
-                                  ? "inline-block rounded-[2px] border border-[#b7dfc4] bg-[#ebf7ef] px-1.5 py-0.5 text-[11px] font-medium text-[#1d6b3a]"
-                                  : "inline-block rounded-[2px] border border-[#e3d29b] bg-[#fdf8e3] px-1.5 py-0.5 text-[11px] font-medium text-[#7a5d14]"
-                              }
-                            >
-                              {row.stripe}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 text-right text-[#5c5a52]">
-                            {row.funnels}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+          {/* Real App Screenshot */}
+          <div className="mt-14 sm:mt-16">
+            <div className="overflow-hidden rounded-2xl border border-zinc-200/90 bg-zinc-950 p-1.5 shadow-[0_28px_80px_-20px_rgba(15,23,42,0.22)]">
+              <Image
+                src="/assets/preview.png"
+                alt="Projex agency dashboard showing client revenue, pipeline progress, and checkout activity"
+                width={1920}
+                height={1080}
+                priority
+                className="w-full rounded-xl object-cover"
+              />
             </div>
           </div>
         </div>
       </section>
 
-      {/* What's inside */}
-      <section id="features" className="scroll-mt-24 py-14">
-        <div className="mx-auto max-w-5xl px-4">
-          <div className="mb-8 max-w-2xl">
-            <h2
-              className="text-2xl font-bold text-[#191916] sm:text-3xl"
-              style={SERIF}
-            >
-              What&apos;s actually inside Projex
+      {/* Feature 1: Visual Page & Funnel Builder */}
+      <section id="builder" className="scroll-mt-20 py-20 sm:py-28">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-5 sm:px-8 lg:grid-cols-12">
+          <div className="space-y-5 lg:col-span-5">
+            <p className="text-[12.5px] font-semibold uppercase tracking-[0.12em] text-emerald-700">
+              Visual Page Builder
+            </p>
+            <h2 className="text-3xl font-semibold tracking-[-0.03em] leading-[1.15] text-zinc-950 sm:text-4xl">
+              Build and publish client pages without fighting templates.
             </h2>
-            <p className="mt-2 text-[14px] text-[#595750]">
-              Everything you need to build and hand off client websites, minus
-              the gimmicks.
+            <p className="text-[15.5px] leading-[1.65] text-zinc-600">
+              Drag ready-made sections, edit headings inline, preview across
+              desktop, tablet, and mobile, and publish straight to a client
+              subdomain.
             </p>
+            <ul className="space-y-2.5 pt-2 text-[14.5px] text-zinc-700">
+              {[
+                "Preview blocks before dragging them onto the canvas",
+                "Built-in lead capture forms and selectable Stripe Checkout",
+                "Multi-step funnels with drag-to-reorder routing",
+              ].map((item) => (
+                <li key={item} className="flex items-start gap-2.5">
+                  <Check className="mt-1 h-4 w-4 shrink-0 text-emerald-600" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
           </div>
 
-          <div className="grid grid-cols-1 border-t border-l border-[#d5d2c8] bg-white md:grid-cols-2">
-            {FEATURES.map((f, index) => (
-              <div
-                key={f.title}
-                className="border-r border-b border-[#d5d2c8] p-6"
-              >
-                <div className="mb-2 flex items-center gap-2.5">
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-[2px] border border-[#c9c5b8] bg-[#f4f2eb] font-mono text-[11px] font-bold text-[#4a4842]">
-                    {index + 1}
-                  </span>
-                  <h3 className="text-[16px] font-bold text-[#1c1c19]">
-                    {f.title}
-                  </h3>
-                </div>
-                <p className="pl-8 text-[14px] leading-relaxed text-[#525049]">
-                  {f.body}
-                </p>
-              </div>
-            ))}
+          <div className="lg:col-span-7">
+            <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-950 p-1.5 shadow-[0_20px_50px_-18px_rgba(15,23,42,0.18)]">
+              <Image
+                src="/assets/webBuilder.png"
+                alt="Projex visual funnel and page builder"
+                width={1920}
+                height={1080}
+                className="w-full rounded-xl object-cover"
+              />
+            </div>
           </div>
         </div>
       </section>
 
-      {/* How it works — classic 3 step strip */}
+      {/* Feature 2: Kanban Deal Pipelines */}
       <section
-        id="how-it-works"
-        className="scroll-mt-24 border-y border-[#d5d2c8] bg-[#efede6] py-14"
+        id="pipelines"
+        className="scroll-mt-20 border-y border-zinc-200/80 bg-[#F7F7F5] py-20 sm:py-28"
       >
-        <div className="mx-auto max-w-5xl px-4">
-          <h2
-            className="mb-8 text-center text-2xl font-bold text-[#191916] sm:text-3xl"
-            style={SERIF}
-          >
-            How a typical agency sets it up
-          </h2>
+        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-5 sm:px-8 lg:grid-cols-12">
+          <div className="order-2 lg:order-1 lg:col-span-7">
+            <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-950 p-1.5 shadow-[0_20px_50px_-18px_rgba(15,23,42,0.18)]">
+              <Image
+                src="/assets/Pipeline.png"
+                alt="Projex Kanban deal pipeline board"
+                width={1920}
+                height={1080}
+                className="w-full rounded-xl object-cover"
+              />
+            </div>
+          </div>
 
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+          <div className="order-1 space-y-5 lg:order-2 lg:col-span-5">
+            <p className="text-[12.5px] font-semibold uppercase tracking-[0.12em] text-emerald-700">
+              Pipelines &amp; CRM
+            </p>
+            <h2 className="text-3xl font-semibold tracking-[-0.03em] leading-[1.15] text-zinc-950 sm:text-4xl">
+              Every lead from your pages lands where your team works.
+            </h2>
+            <p className="text-[15.5px] leading-[1.65] text-zinc-600">
+              Move deals across custom stages, switch between Board and List
+              views, tag opportunities, and keep every customer contact tied to
+              their workspace.
+            </p>
+            <ul className="space-y-2.5 pt-2 text-[14.5px] text-zinc-700">
+              {[
+                "Live lane totals calculated automatically",
+                "Assign team members, tags, and contact records per ticket",
+                "Full chronological activity log across each sub-account",
+              ].map((item) => (
+                <li key={item} className="flex items-start gap-2.5">
+                  <Check className="mt-1 h-4 w-4 shrink-0 text-emerald-600" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* Clean 3-Column Capabilities Strip */}
+      <section className="py-20 sm:py-24">
+        <div className="mx-auto max-w-6xl px-5 sm:px-8">
+          <div className="grid grid-cols-1 gap-10 md:grid-cols-3 md:gap-12">
             {[
               {
-                num: "Step 1",
-                title: "Create your agency workspace",
-                text: "Sign in, add your agency name and logo, and invite your team. Takes under two minutes.",
+                title: "Isolated client sub-accounts",
+                body: "Every client gets their own space, files, contacts, and scoped team permissions. Switch between them in a keystroke.",
               },
               {
-                num: "Step 2",
-                title: "Add a client & build their pages",
-                text: "Spin up a sub-account for a client, drag blocks onto their funnel pages, and set up their lead pipeline.",
+                title: "Direct Stripe Connect billing",
+                body: "Create one-time or recurring products right inside Projex and let buyers choose one, multiple, or all items at checkout.",
               },
               {
-                num: "Step 3",
-                title: "Connect Stripe & publish",
-                text: "Link a Stripe account, pick which products are live on the funnel, and share the subdomain URL.",
+                title: "Shared client media library",
+                body: "Upload brand assets once per client workspace and drop them straight into any funnel page or product listing.",
               },
-            ].map((step) => (
+            ].map((item) => (
               <div
-                key={step.num}
-                className="rounded-[3px] border border-[#cfcbb9] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+                key={item.title}
+                className="border-t border-zinc-200 pt-6 space-y-2.5"
               >
-                <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#237a45]">
-                  {step.num}
-                </p>
-                <h3 className="mt-1 text-[16px] font-bold text-[#1a1a17]">
-                  {step.title}
+                <h3 className="text-[17px] font-semibold tracking-tight text-zinc-950">
+                  {item.title}
                 </h3>
-                <p className="mt-2 text-[13.5px] leading-relaxed text-[#54524b]">
-                  {step.text}
+                <p className="text-[14.5px] leading-[1.65] text-zinc-600">
+                  {item.body}
                 </p>
               </div>
             ))}
           </div>
-
-          {/* Old-school yellow paper founder note */}
-          <div className="mt-10 rounded-[3px] border border-[#dfd5a5] bg-[#fffdf0] p-6 sm:p-8 shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
-            <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#857231]">
-              A quick note on why we built this
-            </p>
-            <h3
-              className="mt-1.5 text-xl font-bold text-[#222018]"
-              style={SERIF}
-            >
-              Software for agencies shouldn&apos;t feel like flying a cockpit.
-            </h3>
-            <div className="mt-3 space-y-3 text-[14.5px] leading-relaxed text-[#3e3b30]">
-              <p>
-                Most website builders and CRMs today bury simple work under
-                pop-ups, upsell banners, and complicated menus. When you just
-                want to ship a landing page for a local business, wire up a
-                contact form, and let them sell two products on Stripe, it
-                shouldn&apos;t take an afternoon of glue code.
-              </p>
-              <p>
-                Projex keeps the basics in one clean place: isolated client
-                accounts, a visual page builder you can actually understand, a
-                plain Kanban board, and direct Stripe Connect checkout.
-              </p>
-            </div>
-            <p className="mt-4 text-[13px] font-semibold text-[#544d33]">
-              — Built for people who ship client work
-            </p>
-          </div>
         </div>
       </section>
 
-      {/* Pricing Table */}
-      <section id="pricing" className="scroll-mt-24 py-16">
-        <div className="mx-auto max-w-5xl px-4">
-          <div className="mb-10 text-center">
-            <h2
-              className="text-2xl font-bold text-[#191916] sm:text-3xl"
-              style={SERIF}
-            >
-              Simple, flat monthly pricing
+      {/* Pricing */}
+      <section
+        id="pricing"
+        className="scroll-mt-20 border-t border-zinc-200/80 bg-[#F7F7F5] py-20 sm:py-28"
+      >
+        <div className="mx-auto max-w-6xl px-5 sm:px-8">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="text-[12.5px] font-semibold uppercase tracking-[0.12em] text-emerald-700">
+              Pricing
+            </p>
+            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-zinc-950 sm:text-4xl">
+              Simple, flat pricing as your agency grows.
             </h2>
-            <p className="mt-2 text-[14px] text-[#595750]">
-              No per-seat surprises. Start free and upgrade whenever you need
-              more sub-accounts.
+            <p className="mt-3 text-[15.5px] text-zinc-600">
+              Start free with Starter, or unlock unlimited sub-accounts and
+              rebilling whenever you&apos;re ready.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+          <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-3">
             {pricingCards.map((card) => {
               const isFeatured = card.title === "Unlimited Saas";
               return (
@@ -377,80 +230,63 @@ const HomePage: React.FC = () => {
                   key={card.title}
                   className={
                     isFeatured
-                      ? "flex flex-col justify-between overflow-hidden rounded-[3px] border-2 border-[#237a45] bg-white shadow-[0_4px_14px_rgba(0,0,0,0.08)]"
-                      : "flex flex-col justify-between overflow-hidden rounded-[3px] border border-[#cfcbb9] bg-white"
+                      ? "flex flex-col justify-between rounded-2xl border-2 border-zinc-950 bg-white p-7 shadow-[0_16px_40px_-16px_rgba(15,23,42,0.16)]"
+                      : "flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-7"
                   }
                 >
                   <div>
-                    {isFeatured ? (
-                      <div className="bg-[#237a45] px-4 py-1.5 text-center font-mono text-[11px] font-bold uppercase tracking-wider text-white">
-                        Most Popular
-                      </div>
-                    ) : (
-                      <div className="border-b border-[#e8e5dc] bg-[#f8f7f3] px-4 py-1.5 text-center font-mono text-[11px] font-semibold uppercase tracking-wider text-[#6e6b62]">
-                        {card.title === "Starter" ? "Free Forever" : "Agency"}
-                      </div>
-                    )}
-
-                    <div className="p-6">
-                      <h3
-                        className="text-xl font-bold text-[#191916]"
-                        style={SERIF}
-                      >
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-[18px] font-semibold text-zinc-950">
                         {card.title}
                       </h3>
-                      <p className="mt-1 text-[13px] text-[#636058]">
-                        {card.description}
-                      </p>
-
-                      <div className="mt-4 flex items-baseline gap-1 border-b border-[#e6e3da] pb-4">
-                        <span className="text-4xl font-bold tracking-tight text-[#191916]">
-                          {card.price}
+                      {isFeatured && (
+                        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-600/20">
+                          Most popular
                         </span>
-                        {card.duration && (
-                          <span className="text-[13px] text-[#6e6b62]">
-                            / {card.duration}
-                          </span>
-                        )}
-                      </div>
-
-                      <p className="mt-4 text-[12px] font-semibold uppercase tracking-wide text-[#6b685f]">
-                        {card.highlight}
-                      </p>
-                      <ul className="mt-2.5 space-y-2 text-[13.5px] text-[#3a3934]">
-                        {card.features.map((feature) => (
-                          <li
-                            key={feature}
-                            className="flex items-start gap-2"
-                          >
-                            <span className="font-bold text-[#237a45]">
-                              &#10003;
-                            </span>
-                            <span>{feature}</span>
-                          </li>
-                        ))}
-                      </ul>
+                      )}
                     </div>
+                    <p className="mt-1.5 text-[13.5px] text-zinc-500">
+                      {card.description}
+                    </p>
+
+                    <div className="mt-6 flex items-baseline gap-1 border-b border-zinc-200/80 pb-6">
+                      <span className="text-4xl font-semibold tracking-tight text-zinc-950 tabular-nums">
+                        {card.price}
+                      </span>
+                      {card.duration && (
+                        <span className="text-[14px] text-zinc-500">
+                          / {card.duration}
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="mt-5 text-[12px] font-semibold uppercase tracking-wider text-zinc-400">
+                      {card.highlight}
+                    </p>
+                    <ul className="mt-3.5 space-y-3 text-[14px] text-zinc-700">
+                      {card.features.map((feature) => (
+                        <li key={feature} className="flex items-start gap-2.5">
+                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                          <span>{feature}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
 
-                  <div className="border-t border-[#ece9e0] bg-[#faf9f5] p-4">
-                    <Link
-                      href={
-                        card.priceId
-                          ? `/agency?plan=${card.priceId}`
-                          : "/agency"
-                      }
-                      className={
-                        isFeatured
-                          ? "block w-full rounded-[3px] border border-[#1b6136] bg-gradient-to-b from-[#2f9e5b] to-[#237a45] py-2 text-center text-[13.5px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] hover:from-[#298f51] hover:to-[#1e6b3c]"
-                          : "block w-full rounded-[3px] border border-[#c5c1b4] bg-gradient-to-b from-[#ffffff] to-[#eeece4] py-2 text-center text-[13.5px] font-semibold text-[#2a2925] hover:from-[#faf9f5] hover:to-[#e5e2d7]"
-                      }
-                    >
-                      {card.title === "Starter"
-                        ? "Start for Free"
-                        : `Choose ${card.title}`}
-                    </Link>
-                  </div>
+                  <Link
+                    href={
+                      card.priceId ? `/agency?plan=${card.priceId}` : "/agency"
+                    }
+                    className={
+                      isFeatured
+                        ? "mt-8 inline-flex h-10 w-full items-center justify-center rounded-lg bg-zinc-950 text-[14px] font-medium text-white transition-colors hover:bg-zinc-800"
+                        : "mt-8 inline-flex h-10 w-full items-center justify-center rounded-lg border border-zinc-300 bg-white text-[14px] font-medium text-zinc-900 transition-colors hover:border-zinc-400 hover:bg-zinc-50"
+                    }
+                  >
+                    {card.title === "Starter"
+                      ? "Get started free"
+                      : `Choose ${card.title}`}
+                  </Link>
                 </div>
               );
             })}
@@ -458,26 +294,23 @@ const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Plain 2-column FAQ */}
+      {/* FAQ */}
       <section
         id="faq"
-        className="scroll-mt-24 border-t border-[#d5d2c8] bg-white py-14"
+        className="scroll-mt-20 border-t border-zinc-200/80 bg-white py-20 sm:py-24"
       >
-        <div className="mx-auto max-w-5xl px-4">
-          <h2
-            className="mb-8 text-2xl font-bold text-[#191916]"
-            style={SERIF}
-          >
-            Common questions
+        <div className="mx-auto max-w-6xl px-5 sm:px-8">
+          <h2 className="text-2xl font-semibold tracking-[-0.025em] text-zinc-950 sm:text-3xl">
+            Frequently asked questions
           </h2>
 
-          <div className="grid grid-cols-1 gap-x-10 gap-y-7 md:grid-cols-2">
+          <div className="mt-10 grid grid-cols-1 gap-x-12 gap-y-8 md:grid-cols-2">
             {FAQS.map((item) => (
-              <div key={item.q}>
-                <h3 className="text-[15px] font-bold text-[#1b1b18]">
+              <div key={item.q} className="space-y-2">
+                <h3 className="text-[15.5px] font-semibold text-zinc-950">
                   {item.q}
                 </h3>
-                <p className="mt-1.5 text-[14px] leading-relaxed text-[#54524b]">
+                <p className="text-[14.5px] leading-[1.65] text-zinc-600">
                   {item.a}
                 </p>
               </div>
@@ -486,33 +319,52 @@ const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Classic Footer */}
-      <footer className="border-t border-[#d5d2c8] bg-[#eceae2] py-8 text-[13px] text-[#595750]">
-        <div className="mx-auto flex max-w-5xl flex-col items-start justify-between gap-4 px-4 sm:flex-row sm:items-center">
-          <div>
-            <span
-              className="text-base font-bold text-[#1c1c19]"
-              style={SERIF}
-            >
-              Projex
-            </span>{" "}
-            <span className="text-[#78756b]">
-              &copy; {new Date().getFullYear()} &middot; Plain HTML, CSS, and
-              PostgreSQL.
-            </span>
+      {/* Closing CTA Banner */}
+      <section className="border-t border-zinc-200/80 bg-zinc-950 py-16 text-white sm:py-20">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-5 sm:flex-row sm:items-center sm:px-8">
+          <div className="max-w-xl space-y-2">
+            <h2 className="text-2xl font-semibold tracking-[-0.025em] sm:text-3xl">
+              Ready to move your clients into one workspace?
+            </h2>
+            <p className="text-[15px] text-zinc-400">
+              Set up your agency in two minutes. Free Starter plan included.
+            </p>
           </div>
-          <div className="flex flex-wrap items-center gap-5">
-            <Link href="#features" className="underline hover:text-[#111]">
-              Features
+          <Link
+            href="/agency"
+            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-lg bg-white px-6 text-[14.5px] font-medium text-zinc-950 transition-colors hover:bg-zinc-100"
+          >
+            Create your agency
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="border-t border-zinc-200/80 bg-white py-10 text-[13.5px] text-zinc-500">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-5 sm:flex-row sm:items-center sm:px-8">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-6 w-6 items-center justify-center rounded bg-zinc-950 text-[11px] font-bold text-white">
+              P
+            </span>
+            <span className="font-semibold text-zinc-900">Projex</span>
+            <span>&copy; {new Date().getFullYear()}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-6">
+            <Link href="#builder" className="hover:text-zinc-900">
+              Page Builder
             </Link>
-            <Link href="#pricing" className="underline hover:text-[#111]">
+            <Link href="#pipelines" className="hover:text-zinc-900">
+              Pipelines
+            </Link>
+            <Link href="#pricing" className="hover:text-zinc-900">
               Pricing
             </Link>
-            <Link href="#faq" className="underline hover:text-[#111]">
+            <Link href="#faq" className="hover:text-zinc-900">
               FAQ
             </Link>
-            <Link href="/agency" className="underline hover:text-[#111]">
-              Log in
+            <Link href="/agency" className="hover:text-zinc-900">
+              Sign in
             </Link>
           </div>
         </div>
