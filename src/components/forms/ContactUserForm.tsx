@@ -1,4 +1,5 @@
 "use client";
+
 import { ContactUserFormSchema } from "@/lib/types";
 import { useModal } from "@/providers/ModalProvider";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -6,13 +7,6 @@ import { useRouter } from "next/navigation";
 import React, { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import {
   Form,
   FormControl,
@@ -22,11 +16,10 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { db } from "@/lib/db";
 import { saveActivityLogsNotification, upsertContact } from "@/lib/queries";
 import { toast } from "@/components/ui/use-toast";
-import Loading from "@/components/global/Loading";
 import { Button } from "@/components/ui/button";
+import { Loader2 } from "lucide-react";
 
 type Props = {
   subAccountId: string;
@@ -44,13 +37,14 @@ const ContactUserForm = ({ subAccountId }: Props) => {
       email: "",
     },
   });
-  const isLoading = form.formState.isLoading;
+
+  const isSubmitting = form.formState.isSubmitting;
 
   useEffect(() => {
     if (data.contact) {
       form.reset(data.contact);
     }
-  }, [data, form.reset]);
+  }, [data, form]);
 
   const handleSubmit = async (
     values: z.infer<typeof ContactUserFormSchema>
@@ -67,73 +61,92 @@ const ContactUserForm = ({ subAccountId }: Props) => {
         subAccountId: subAccountId,
       });
       toast({
-        title: "Success",
-        description: "Saved funnel details",
+        title: "Saved",
+        description: "Contact details have been saved.",
       });
       setClose();
       router.refresh();
-    } catch (error) {
+    } catch {
       toast({
         variant: "destructive",
-        title: "Oppse!",
-        description: "Could not save funnel details",
+        title: "Error",
+        description: "Could not save contact details.",
       });
     }
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Create Contact</CardTitle>
-        <CardDescription>
-          You can assign tickets to contacts and set a value for each contact in
-          the ticket.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmit)}>
-            <div className="justify-between">
-              <FormField
-                disabled={isLoading}
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Contact Name</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Name" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                disabled={isLoading}
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Contact Email</FormLabel>
-                    <FormControl>
-                      <Input type="email" placeholder="Email" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-            <Button className="mt-4" disabled={isLoading} type="submit">
-              {form.formState.isSubmitting ? (
-                <Loading />
-              ) : (
-                "Save Contact Details!"
-              )}
-            </Button>
-          </form>
-        </Form>
-      </CardContent>
-    </Card>
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+        <FormField
+          disabled={isSubmitting}
+          control={form.control}
+          name="name"
+          render={({ field }) => (
+            <FormItem className="space-y-1.5">
+              <FormLabel className="text-xs font-medium text-foreground">
+                Contact Name
+              </FormLabel>
+              <FormControl>
+                <Input
+                  placeholder="e.g. Jane Cooper"
+                  className="h-9 text-xs border-border/70 bg-background/70"
+                  {...field}
+                />
+              </FormControl>
+              <FormMessage className="text-xs" />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          disabled={isSubmitting}
+          control={form.control}
+          name="email"
+          render={({ field }) => (
+            <FormItem className="space-y-1.5">
+              <FormLabel className="text-xs font-medium text-foreground">
+                Contact Email
+              </FormLabel>
+              <FormControl>
+                <Input
+                  type="email"
+                  placeholder="jane@company.com"
+                  className="h-9 text-xs border-border/70 bg-background/70"
+                  {...field}
+                />
+              </FormControl>
+              <FormMessage className="text-xs" />
+            </FormItem>
+          )}
+        />
+
+        <div className="flex items-center justify-end gap-2 border-t border-border/60 pt-4">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={setClose}
+            disabled={isSubmitting}
+            className="h-8 text-xs border-border/80"
+          >
+            Cancel
+          </Button>
+          <Button
+            size="sm"
+            disabled={isSubmitting}
+            type="submit"
+            className="h-8 px-4 text-xs"
+          >
+            {isSubmitting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              "Save Contact"
+            )}
+          </Button>
+        </div>
+      </form>
+    </Form>
   );
 };
 

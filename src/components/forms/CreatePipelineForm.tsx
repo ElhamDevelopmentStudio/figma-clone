@@ -1,39 +1,26 @@
 "use client";
+
 import React, { useEffect } from "react";
 import { z } from "zod";
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@/components/ui/card";
 import { useForm } from "react-hook-form";
-import { Funnel, Pipeline } from "@prisma/client";
+import { Pipeline } from "@prisma/client";
 import { Input } from "../ui/input";
-
 import { Button } from "../ui/button";
-import Loading from "../global/Loading";
 import { CreatePipelineFormSchema } from "@/lib/types";
-import {
-  saveActivityLogsNotification,
-  upsertFunnel,
-  upsertPipeline,
-} from "@/lib/queries";
-import { v4 } from "uuid";
+import { saveActivityLogsNotification, upsertPipeline } from "@/lib/queries";
 import { toast } from "../ui/use-toast";
 import { useModal } from "@/providers/ModalProvider";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2 } from "lucide-react";
 
 interface CreatePipelineFormProps {
   defaultData?: Pipeline;
@@ -44,7 +31,7 @@ const CreatePipelineForm: React.FC<CreatePipelineFormProps> = ({
   defaultData,
   subAccountId,
 }) => {
-  const { data, isOpen, setOpen, setClose } = useModal();
+  const { setClose } = useModal();
   const router = useRouter();
   const form = useForm<z.infer<typeof CreatePipelineFormSchema>>({
     mode: "onChange",
@@ -59,10 +46,10 @@ const CreatePipelineForm: React.FC<CreatePipelineFormProps> = ({
       form.reset({
         name: defaultData.name || "",
       });
-    } //eslint-disable-next-line
-  }, [defaultData]);
+    }
+  }, [defaultData, form]);
 
-  const isLoading = form.formState.isLoading;
+  const isSubmitting = form.formState.isSubmitting;
 
   const onSubmit = async (values: z.infer<typeof CreatePipelineFormSchema>) => {
     if (!subAccountId) return;
@@ -75,58 +62,76 @@ const CreatePipelineForm: React.FC<CreatePipelineFormProps> = ({
 
       await saveActivityLogsNotification({
         agencyId: undefined,
-        description: `Updates a pipeline | ${response?.name}`,
+        description: `Updated a pipeline | ${response?.name}`,
         subAccountId: subAccountId,
       });
 
       toast({
-        title: "Success",
-        description: "Saved pipeline details",
+        title: "Saved",
+        description: "Pipeline details saved.",
       });
       router.refresh();
-    } catch (error) {
+    } catch {
       toast({
         variant: "destructive",
-        title: "Oppse!",
-        description: "Could not save pipeline details",
+        title: "Error",
+        description: "Could not save pipeline details.",
       });
     }
 
     setClose();
   };
-  return (
-    <Card className="w-full ">
-      <CardHeader>
-        <CardTitle>Pipeline Details</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <Form {...form}>
-          <form
-            onSubmit={form.handleSubmit(onSubmit)}
-            className="flex flex-col gap-4"
-          >
-            <FormField
-              disabled={isLoading}
-              control={form.control}
-              name="name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Pipeline Name</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Name" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
 
-            <Button className="w-20 mt-4" disabled={isLoading} type="submit">
-              {form.formState.isSubmitting ? <Loading /> : "Save"}
-            </Button>
-          </form>
-        </Form>
-      </CardContent>
-    </Card>
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <FormField
+          disabled={isSubmitting}
+          control={form.control}
+          name="name"
+          render={({ field }) => (
+            <FormItem className="space-y-1.5">
+              <FormLabel className="text-xs font-medium text-foreground">
+                Pipeline Name
+              </FormLabel>
+              <FormControl>
+                <Input
+                  placeholder="e.g. Q4 Enterprise Deals"
+                  className="h-9 text-xs border-border/70 bg-background/70"
+                  {...field}
+                />
+              </FormControl>
+              <FormMessage className="text-xs" />
+            </FormItem>
+          )}
+        />
+
+        <div className="flex items-center justify-end gap-2 border-t border-border/60 pt-4">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={setClose}
+            disabled={isSubmitting}
+            className="h-8 text-xs border-border/80"
+          >
+            Cancel
+          </Button>
+          <Button
+            size="sm"
+            disabled={isSubmitting}
+            type="submit"
+            className="h-8 px-4 text-xs"
+          >
+            {isSubmitting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              "Save Pipeline"
+            )}
+          </Button>
+        </div>
+      </form>
+    </Form>
   );
 };
 
