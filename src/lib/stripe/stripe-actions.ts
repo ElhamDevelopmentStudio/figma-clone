@@ -48,6 +48,7 @@ export const subscriptionCreated = async (
 export const getConnectAccountProducts = async (stripeAccount: string) => {
   const products = await stripe.products.list(
     {
+      active: true,
       limit: 50,
       expand: ["data.default_price"],
     },
@@ -56,4 +57,65 @@ export const getConnectAccountProducts = async (stripeAccount: string) => {
     }
   );
   return products.data;
+};
+
+export const createConnectAccountProduct = async ({
+  stripeAccount,
+  name,
+  description,
+  amountInDollars,
+  billingType,
+  interval = "month",
+  imageUrl,
+}: {
+  stripeAccount: string;
+  name: string;
+  description?: string;
+  amountInDollars: number;
+  billingType: "one_time" | "recurring";
+  interval?: "month" | "year";
+  imageUrl?: string;
+}) => {
+  const unitAmount = Math.round(amountInDollars * 100);
+  if (!Number.isFinite(unitAmount) || unitAmount < 50) {
+    throw new Error("Price must be at least $0.50");
+  }
+
+  const created = await stripe.products.create(
+    {
+      name: name.trim(),
+      description: description?.trim() || undefined,
+      images: imageUrl?.trim() ? [imageUrl.trim()] : undefined,
+      default_price_data: {
+        currency: "usd",
+        unit_amount: unitAmount,
+        ...(billingType === "recurring"
+          ? { recurring: { interval } }
+          : {}),
+      },
+    },
+    {
+      stripeAccount,
+    }
+  );
+
+  const expanded = await stripe.products.retrieve(
+    created.id,
+    { expand: ["default_price"] },
+    { stripeAccount }
+  );
+
+  return expanded;
+};
+
+export const archiveConnectAccountProduct = async (
+  stripeAccount: string,
+  productId: string
+) => {
+  await stripe.products.update(
+    productId,
+    { active: false },
+    { stripeAccount }
+  );
+  return { archived: true };
 };
