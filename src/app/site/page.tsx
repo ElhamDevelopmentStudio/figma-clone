@@ -1,80 +1,95 @@
 import React from "react";
 import Link from "next/link";
-import { buttonVariants } from "@/components/ui/button";
+import { ArrowRight } from "lucide-react";
 import MaxWidthWrapper from "@/components/ui/max-width-wrapper";
 import { HeroContainerScroll } from "@/components/ui/HeroContainerScroll";
 import { BackgroundBeams } from "@/components/modules/landing/BackgroundBeams";
 import HoverPriceCard from "@/components/modules/landing/HoverPriceCard";
 import { InfiniteMovingCards } from "@/components/modules/landing/InfiniteMovingCard";
 import { StickyScroll } from "@/components/modules/landing/StickyScroll";
-import { cn, constructMetadata } from "@/lib/utils";
+import { constructMetadata } from "@/lib/utils";
 
 const HomePage: React.FC = () => {
   return (
-    <div className="h-full">
-      {/* <div className="absolute bottom-0 left-0 right-0 top-0 dark:bg-[linear-gradient(to_right,#161616_1px,transparent_1px),linear-gradient(to_bottom,#161616_1px,transparent_1px)] bg-[linear-gradient(to_right,#c4c2c2_1px,transparent_1px),linear-gradient(to_bottom,#c4c2c2_1px,transparent_1px)] bg-[size:1rem_1rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_110%)] -z-10" /> */}
-      <section className="w-full relative">
+    <div className="min-h-screen bg-background pt-14 text-foreground">
+      {/* Hero */}
+      <section className="relative w-full overflow-hidden border-b border-border/50">
         <MaxWidthWrapper>
           <HeroContainerScroll />
         </MaxWidthWrapper>
         <BackgroundBeams />
       </section>
-      <section>
-        <MaxWidthWrapper className="flex items-center flex-col gap-4 md:mt-20">
-          <h2 className="text-4xl text-center font-medium">
-            Choose what fits you right
+
+      {/* Pricing */}
+      <section id="pricing" className="scroll-mt-16 py-20 md:py-28">
+        <MaxWidthWrapper className="flex flex-col items-center gap-3">
+          <span className="rounded-full border border-border/70 bg-muted/40 px-3 py-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+            Pricing
+          </span>
+          <h2 className="text-center text-3xl font-semibold tracking-tight sm:text-4xl">
+            Simple, transparent plans
           </h2>
-          <p className="text-muted-foreground text-center">
-            Our straightforward pricing plans are tailored to meet your needs.
-            If you&apos;re not ready to commit you can get started for free.
+          <p className="max-w-lg text-center text-sm text-muted-foreground">
+            Start free and scale as your agency grows. Upgrade or change plans
+            at any time from billing settings.
           </p>
-          <HoverPriceCard />
+          <div className="mt-6 w-full">
+            <HoverPriceCard />
+          </div>
         </MaxWidthWrapper>
       </section>
-      <section className="w-full mt-10 md:mt-20">
+
+      {/* Social proof / marquee */}
+      <section className="w-full border-y border-border/50 bg-card/30 py-10">
         <InfiniteMovingCards pauseOnHover={false} speed="slow" />
       </section>
-      <section className="w-full mt-10 md:mt-20">
+
+      {/* Features */}
+      <section id="features" className="scroll-mt-16 w-full py-20 md:py-28">
         <MaxWidthWrapper>
-          <div className="flex flex-col gap-4 items-center">
-            <h2 className="text-4xl text-center font-medium">
-              Explore new features
+          <div className="flex flex-col items-center gap-3 text-center">
+            <span className="rounded-full border border-border/70 bg-muted/40 px-3 py-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              Platform
+            </span>
+            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+              Built for modern agencies
             </h2>
-            <div className="text-muted-foreground text-center">
-              <p>
-                Projex does everything possible to provide you with a convenient
-                tool for managing your agency.
-              </p>
-              <p>Here are just a few tools that may interest you.</p>
-            </div>
+            <p className="max-w-xl text-sm text-muted-foreground">
+              Multi-tenant client workspaces, visual funnel publishing, CRM
+              pipelines, and Stripe Connect billing — unified in one workspace.
+            </p>
           </div>
         </MaxWidthWrapper>
         <div className="py-10">
           <StickyScroll />
         </div>
       </section>
-      <div className="h-[40rem] w-full rounded-md relative flex flex-col items-center justify-center antialiased">
-        <div className="max-w-2xl mx-auto p-4">
-          <h1 className="relative z-10 text-lg md:text-7xl  bg-clip-text text-transparent bg-gradient-to-b from-neutral-200 to-neutral-600  text-center font-sans font-bold">
-            Join Projex
-          </h1>
-          <p></p>
-          <p className="text-neutral-500 max-w-lg mx-auto my-2 text-sm text-center relative z-10">
-            Discover the power of seamless agency management with Projex Agency
-            CRM. Experience the difference today and revolutionize the way you
-            manage your agency with Projex.
+
+      {/* Final CTA */}
+      <section
+        id="join"
+        className="relative flex min-h-[26rem] w-full flex-col items-center justify-center overflow-hidden border-t border-border/50 px-4 py-20 antialiased"
+      >
+        <div className="relative z-10 mx-auto max-w-xl text-center space-y-4">
+          <h2 className="text-3xl font-semibold tracking-tight sm:text-5xl">
+            Ready to launch your agency?
+          </h2>
+          <p className="mx-auto max-w-md text-sm text-muted-foreground">
+            Create your agency workspace in minutes and onboard your first
+            client sub account with zero friction.
           </p>
-          <div className="flex justify-center mt-8">
+          <div className="pt-2">
             <Link
               href="/agency"
-              className={cn(buttonVariants({ variant: "secondary" }), "w-20")}
+              className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
             >
-              Join
+              Get Started
+              <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
         </div>
         <BackgroundBeams />
-      </div>
+      </section>
     </div>
   );
 };

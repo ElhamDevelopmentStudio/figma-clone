@@ -43,11 +43,17 @@ const Page = async (
   const authUser = await currentUser();
 
   return (
-    <div className="flex justify-center items-center mt-4">
-      <div className="max-w-[850px] border-[1px] p-4 rounded-xl">
-        <h1 className="text-4xl w-full items-center justify-center text-center mb-5">
-          Create An Agency
-        </h1>
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
+      <div className="w-full max-w-3xl space-y-6 rounded-xl border border-border/60 bg-card/80 p-6 sm:p-8">
+        <div className="space-y-1 border-b border-border/60 pb-5">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            Create your agency
+          </h1>
+          <p className="text-[13px] text-muted-foreground">
+            Set up your agency profile to start managing sub accounts, funnels,
+            and billing.
+          </p>
+        </div>
         <AgencyDetails
           data={{ companyEmail: authUser?.emailAddresses[0].emailAddress }}
         />
