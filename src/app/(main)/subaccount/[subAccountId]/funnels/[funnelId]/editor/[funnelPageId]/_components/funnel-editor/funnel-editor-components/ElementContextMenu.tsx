@@ -99,6 +99,308 @@ type FunnelPageItem = {
   pathName: string;
 };
 
+export type InlineButtonConfig = {
+  label: string;
+  href: string;
+  triggerAction?: "link" | "scroll" | "automation";
+  automationId?: string;
+  triggerToast?: string;
+};
+
+/**
+ * Element-specific right-click context menu for CTA buttons nested inside
+ * composite interactive blocks (e.g., Pricing cards, Navbar CTA).
+ */
+export function InlineButtonContextMenu({
+  badgeLabel,
+  config,
+  onSave,
+  children,
+}: {
+  badgeLabel: string;
+  config: InlineButtonConfig;
+  onSave: (next: InlineButtonConfig) => void;
+  children: React.ReactNode;
+}) {
+  const { state, subAccountId, funnelId } = useEditor();
+  const isEdit = !state.editor.liveMode && !state.editor.previewMode;
+  const [open, setOpen] = useState(false);
+
+  const [btnLabel, setBtnLabel] = useState(config.label);
+  const [triggerAction, setTriggerAction] = useState<
+    "link" | "scroll" | "automation"
+  >(config.triggerAction || "link");
+  const [btnHref, setBtnHref] = useState(config.href || "#");
+  const [automationId, setAutomationId] = useState(config.automationId || "");
+  const [triggerToast, setTriggerToast] = useState(
+    config.triggerToast || "Workflow triggered!"
+  );
+  const [automations, setAutomations] = useState<AutomationSummary[]>([]);
+  const [funnelPages, setFunnelPages] = useState<FunnelPageItem[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setLoading(true);
+    Promise.all([
+      subAccountId ? getSubaccountAutomations(subAccountId) : Promise.resolve([]),
+      funnelId ? getFunnel(funnelId) : Promise.resolve(null),
+    ])
+      .then(([autos, funnel]) => {
+        setAutomations(
+          (autos || []).map((a) => ({
+            id: a.id,
+            name: a.name,
+            triggerType: a.triggerType,
+            published: a.published,
+          }))
+        );
+        setFunnelPages(
+          (funnel?.FunnelPages || []).map((p) => ({
+            id: p.id,
+            name: p.name,
+            pathName: p.pathName,
+          }))
+        );
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [open, subAccountId, funnelId]);
+
+  if (!isEdit) return <>{children}</>;
+
+  const openTriggerDialog = () => {
+    setBtnLabel(config.label);
+    setTriggerAction(config.triggerAction || "link");
+    setBtnHref(config.href || "#");
+    setAutomationId(config.automationId || "");
+    setTriggerToast(config.triggerToast || "Workflow triggered!");
+    setOpen(true);
+  };
+
+  return (
+    <>
+      <ContextMenu>
+        <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+        <ContextMenuContent className="w-60 border-border/80 bg-card/95 backdrop-blur-md">
+          <ContextMenuLabel className="flex items-center justify-between px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+            <span className="truncate">{badgeLabel}</span>
+            <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[9px] text-primary">
+              button
+            </span>
+          </ContextMenuLabel>
+
+          <ContextMenuItem
+            onSelect={openTriggerDialog}
+            className="gap-2 text-xs font-medium text-emerald-400 focus:text-emerald-300"
+          >
+            <Zap className="h-3.5 w-3.5" />
+            Set Click Action / Trigger…
+          </ContextMenuItem>
+
+          <ContextMenuItem onSelect={openTriggerDialog} className="gap-2 text-xs">
+            <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
+            Edit Label & Destination…
+          </ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent
+          className="sm:max-w-md"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <Zap className="h-4 w-4 text-emerald-500" />
+              Button Action & Trigger
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Configure what happens when a visitor clicks &ldquo;{config.label}
+              &rdquo;.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Button Label</Label>
+              <Input
+                value={btnLabel}
+                onChange={(e) => setBtnLabel(e.target.value)}
+                placeholder="Get Started"
+                className="h-9 text-xs"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">On Click Action</Label>
+              <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-border/80 bg-muted/40 p-1">
+                {(
+                  [
+                    { id: "link", label: "Open Link" },
+                    { id: "scroll", label: "Scroll To" },
+                    { id: "automation", label: "Automation" },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setTriggerAction(tab.id)}
+                    className={cn(
+                      "rounded-md py-1.5 text-xs font-medium transition-colors",
+                      triggerAction === tab.id
+                        ? "bg-card text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {triggerAction === "link" && (
+              <div className="space-y-2.5">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Destination URL or Path</Label>
+                  <Input
+                    value={btnHref}
+                    onChange={(e) => setBtnHref(e.target.value)}
+                    placeholder="https://... or /checkout"
+                    className="h-9 font-mono text-xs"
+                  />
+                </div>
+                {funnelPages.length > 0 && (
+                  <div className="space-y-1">
+                    <span className="text-[11px] text-muted-foreground">
+                      Or jump to a funnel step:
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {funnelPages.map((p) => {
+                        const target = p.pathName ? `/${p.pathName}` : "/";
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => setBtnHref(target)}
+                            className={cn(
+                              "rounded-md border px-2 py-1 text-[11px] transition-colors",
+                              btnHref === target
+                                ? "border-emerald-500 bg-emerald-500/15 text-emerald-400"
+                                : "border-border/70 hover:border-foreground/30"
+                            )}
+                          >
+                            {p.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {triggerAction === "scroll" && (
+              <div className="space-y-1.5">
+                <Label className="text-xs">Section Anchor ID</Label>
+                <Input
+                  value={btnHref}
+                  onChange={(e) => setBtnHref(e.target.value)}
+                  placeholder="#checkout"
+                  className="h-9 font-mono text-xs"
+                />
+              </div>
+            )}
+
+            {triggerAction === "automation" && (
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Select Workflow to Trigger</Label>
+                  {loading ? (
+                    <div className="flex items-center gap-2 py-3 text-xs text-muted-foreground">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Loading workspace automations…
+                    </div>
+                  ) : automations.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-border/80 p-3 text-xs text-muted-foreground">
+                      No automations found in this sub-account yet. Create one in
+                      the Automations Hub first.
+                    </p>
+                  ) : (
+                    <div className="max-h-40 space-y-1.5 overflow-y-auto pr-1">
+                      {automations.map((a) => (
+                        <button
+                          key={a.id}
+                          type="button"
+                          onClick={() => setAutomationId(a.id)}
+                          className={cn(
+                            "flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition-colors",
+                            automationId === a.id
+                              ? "border-emerald-500 bg-emerald-500/10 text-foreground"
+                              : "border-border/70 hover:bg-muted/50"
+                          )}
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-medium">{a.name}</p>
+                            <p className="font-mono text-[10px] text-muted-foreground">
+                              {a.triggerType} ·{" "}
+                              {a.published ? "Active" : "Paused"}
+                            </p>
+                          </div>
+                          {automationId === a.id && (
+                            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Success Notification Message</Label>
+                  <Input
+                    value={triggerToast}
+                    onChange={(e) => setTriggerToast(e.target.value)}
+                    placeholder="Action triggered!"
+                    className="h-9 text-xs"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                onSave({
+                  label: btnLabel,
+                  href: btnHref,
+                  triggerAction,
+                  automationId:
+                    triggerAction === "automation" ? automationId : undefined,
+                  triggerToast:
+                    triggerAction === "automation" ? triggerToast : undefined,
+                });
+                toast.success("Button action updated");
+                setOpen(false);
+              }}
+            >
+              Save Action
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 export default function ElementContextMenu({ element, children }: Props) {
   const { state, dispatch, subAccountId, funnelId } = useEditor();
   const isEdit = !state.editor.liveMode && !state.editor.previewMode;

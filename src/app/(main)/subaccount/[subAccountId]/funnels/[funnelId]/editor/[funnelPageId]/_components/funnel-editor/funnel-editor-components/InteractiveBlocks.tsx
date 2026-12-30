@@ -24,8 +24,11 @@ import {
   useEditor,
 } from "@/providers/editor/editor-provider";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 import ElementToolbar from "./ElementToolbar";
-import ElementContextMenu from "./ElementContextMenu";
+import ElementContextMenu, {
+  InlineButtonContextMenu,
+} from "./ElementContextMenu";
 
 const ICON_MAP: Record<
   string,
@@ -53,6 +56,44 @@ function useCanvasViewport() {
   const isTabletCanvas = isEdit && device === "Tablet";
   const isDesktopCanvas = !isEdit || device === "Desktop";
   return { isEdit, device, isMobileCanvas, isTabletCanvas, isDesktopCanvas };
+}
+
+async function runInlineButtonTrigger(
+  e: React.MouseEvent,
+  opts: {
+    triggerAction?: "link" | "scroll" | "automation";
+    href?: string;
+    automationId?: string;
+    triggerToast?: string;
+    label?: string;
+    elementId: string;
+    funnelPageId: string;
+  }
+) {
+  if (opts.triggerAction === "scroll" && opts.href?.startsWith("#")) {
+    e.preventDefault();
+    document.querySelector(opts.href)?.scrollIntoView({ behavior: "smooth" });
+    return;
+  }
+  if (opts.triggerAction === "automation" && opts.automationId) {
+    e.preventDefault();
+    try {
+      const res = await fetch(`/api/automations/webhook/${opts.automationId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          event: "button.clicked",
+          buttonLabel: opts.label || "CTA Button",
+          elementId: opts.elementId,
+          funnelPageId: opts.funnelPageId,
+        }),
+      });
+      if (!res.ok) throw new Error("Automation failed");
+      toast.success(opts.triggerToast || "Action triggered!");
+    } catch {
+      toast.error("Could not trigger automation");
+    }
+  }
 }
 
 function BlockShell({
@@ -114,6 +155,7 @@ function BlockShell({
 
 // 1. NAVBAR BLOCK
 export function NavbarBlock({ element }: { element: EditorElement }) {
+  const { state, dispatch } = useEditor();
   const { isEdit, isMobileCanvas, isDesktopCanvas } = useCanvasViewport();
   const [mobileOpen, setMobileOpen] = useState(false);
   const c = !Array.isArray(element.content) ? element.content : {};
@@ -151,20 +193,67 @@ export function NavbarBlock({ element }: { element: EditorElement }) {
 
         <div className="flex items-center gap-2 shrink-0">
           {c.ctaLabel && (
-            <a
-              href={isEdit ? undefined : c.ctaHref || "#"}
-              onClick={(e) => isEdit && e.preventDefault()}
-              className={cn(
-                "rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400",
-                isEdit
-                  ? isMobileCanvas
-                    ? "hidden"
-                    : "inline-flex"
-                  : "hidden sm:inline-flex"
-              )}
+            <InlineButtonContextMenu
+              badgeLabel={`Navbar · ${c.ctaLabel}`}
+              config={{
+                label: c.ctaLabel,
+                href: c.ctaHref || "#",
+                triggerAction: c.ctaTriggerAction,
+                automationId: c.ctaAutomationId,
+                triggerToast: c.ctaTriggerToast,
+              }}
+              onSave={(next) => {
+                if (Array.isArray(element.content)) return;
+                dispatch({
+                  type: "UPDATE_ELEMENT",
+                  payload: {
+                    elementDetails: {
+                      ...element,
+                      content: {
+                        ...element.content,
+                        ctaLabel: next.label,
+                        ctaHref: next.href,
+                        ctaTriggerAction: next.triggerAction,
+                        ctaAutomationId: next.automationId,
+                        ctaTriggerToast: next.triggerToast,
+                      },
+                    },
+                  },
+                });
+              }}
             >
-              {c.ctaLabel}
-            </a>
+              <a
+                href={isEdit ? undefined : c.ctaHref || "#"}
+                onClick={(e) => {
+                  if (isEdit) {
+                    e.preventDefault();
+                    return;
+                  }
+                  void runInlineButtonTrigger(e, {
+                    triggerAction: c.ctaTriggerAction,
+                    href: c.ctaHref,
+                    automationId: c.ctaAutomationId,
+                    triggerToast: c.ctaTriggerToast,
+                    label: c.ctaLabel,
+                    elementId: element.id,
+                    funnelPageId: state.editor.funnelPageId,
+                  });
+                }}
+                className={cn(
+                  "items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400",
+                  isEdit
+                    ? isMobileCanvas
+                      ? "hidden"
+                      : "inline-flex"
+                    : "hidden sm:inline-flex"
+                )}
+              >
+                {isEdit &&
+                  c.ctaTriggerAction === "automation" &&
+                  c.ctaAutomationId && <Zap className="h-3 w-3 shrink-0" />}
+                {c.ctaLabel}
+              </a>
+            </InlineButtonContextMenu>
           )}
           <button
             type="button"
@@ -220,6 +309,7 @@ export function NavbarBlock({ element }: { element: EditorElement }) {
 
 // 2. PRICING TABLE BLOCK (Interactive Monthly/Yearly Toggle)
 export function PricingBlock({ element }: { element: EditorElement }) {
+  const { state, dispatch } = useEditor();
   const { isEdit, isMobileCanvas, isTabletCanvas, isDesktopCanvas } =
     useCanvasViewport();
   const [yearly, setYearly] = useState(false);
@@ -337,18 +427,73 @@ export function PricingBlock({ element }: { element: EditorElement }) {
                 </ul>
               </div>
 
-              <a
-                href={isEdit ? undefined : t.ctaHref || "#"}
-                onClick={(e) => isEdit && e.preventDefault()}
-                className={cn(
-                  "mt-6 inline-flex h-9 w-full items-center justify-center rounded-lg text-xs font-semibold transition-colors",
-                  t.featured
-                    ? "bg-emerald-500 text-zinc-950 hover:bg-emerald-400"
-                    : "bg-zinc-950 text-white hover:bg-zinc-800"
-                )}
+              <InlineButtonContextMenu
+                badgeLabel={`${t.name} · ${t.ctaLabel}`}
+                config={{
+                  label: t.ctaLabel,
+                  href: t.ctaHref || "#",
+                  triggerAction: t.ctaTriggerAction,
+                  automationId: t.ctaAutomationId,
+                  triggerToast: t.ctaTriggerToast,
+                }}
+                onSave={(next) => {
+                  if (Array.isArray(element.content)) return;
+                  const nextTiers = tiers.map((tier, ti) =>
+                    ti === i
+                      ? {
+                          ...tier,
+                          ctaLabel: next.label,
+                          ctaHref: next.href,
+                          ctaTriggerAction: next.triggerAction,
+                          ctaAutomationId: next.automationId,
+                          ctaTriggerToast: next.triggerToast,
+                        }
+                      : tier
+                  );
+                  dispatch({
+                    type: "UPDATE_ELEMENT",
+                    payload: {
+                      elementDetails: {
+                        ...element,
+                        content: {
+                          ...element.content,
+                          tiers: nextTiers,
+                        },
+                      },
+                    },
+                  });
+                }}
               >
-                {t.ctaLabel}
-              </a>
+                <a
+                  href={isEdit ? undefined : t.ctaHref || "#"}
+                  onClick={(e) => {
+                    if (isEdit) {
+                      e.preventDefault();
+                      return;
+                    }
+                    void runInlineButtonTrigger(e, {
+                      triggerAction: t.ctaTriggerAction,
+                      href: t.ctaHref,
+                      automationId: t.ctaAutomationId,
+                      triggerToast: t.ctaTriggerToast,
+                      label: t.ctaLabel,
+                      elementId: `${element.id}:tier-${i}`,
+                      funnelPageId: state.editor.funnelPageId,
+                    });
+                  }}
+                  className={cn(
+                    "mt-6 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors",
+                    t.featured
+                      ? "bg-emerald-500 text-zinc-950 hover:bg-emerald-400"
+                      : "bg-zinc-950 text-white hover:bg-zinc-800"
+                  )}
+                >
+                  {isEdit &&
+                    t.ctaTriggerAction === "automation" &&
+                    t.ctaAutomationId && <Zap className="h-3 w-3 shrink-0" />}
+                  {t.ctaLabel}
+                </a>
+              </InlineButtonContextMenu>
             </div>
           ))}
         </div>

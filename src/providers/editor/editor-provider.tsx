@@ -72,6 +72,9 @@ export type EditorElement = {
         brandName?: string;
         ctaLabel?: string;
         ctaHref?: string;
+        ctaTriggerAction?: "link" | "scroll" | "automation";
+        ctaAutomationId?: string;
+        ctaTriggerToast?: string;
         navLinks?: { label: string; href: string }[];
         heading?: string;
         subheading?: string;
@@ -93,6 +96,9 @@ export type EditorElement = {
           features: string[];
           ctaLabel: string;
           ctaHref: string;
+          ctaTriggerAction?: "link" | "scroll" | "automation";
+          ctaAutomationId?: string;
+          ctaTriggerToast?: string;
           featured?: boolean;
         }[];
       };
