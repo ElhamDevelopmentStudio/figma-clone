@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
+import { requireAutomationAccess, requireSubAccountAccess } from "@/lib/auth-guards";
 import { revalidatePath } from "next/cache";
 import { executeAutomation, fireAutomationsForTrigger } from "./engine";
 import {
@@ -16,6 +17,7 @@ import {
 } from "./types";
 
 export async function getSubaccountAutomations(subAccountId: string) {
+  await requireSubAccountAccess(subAccountId);
   const automations = await db.automation.findMany({
     where: { subAccountId },
     orderBy: { updatedAt: "desc" },
@@ -62,6 +64,7 @@ export async function getSubaccountAutomations(subAccountId: string) {
 }
 
 export async function getAutomationById(automationId: string) {
+  await requireAutomationAccess(automationId);
   const automation = await db.automation.findUnique({
     where: { id: automationId },
     include: {
@@ -120,6 +123,7 @@ export async function getSubaccountExecutions(
   subAccountId: string,
   limit = 40
 ): Promise<AutomationExecutionSummary[]> {
+  await requireSubAccountAccess(subAccountId);
   const rows = await db.automationExecution.findMany({
     where: { subAccountId },
     orderBy: { createdAt: "desc" },
@@ -148,6 +152,7 @@ export async function getSubaccountExecutions(
 export async function getWorkspaceResourcesForAutomations(
   subAccountId: string
 ): Promise<WorkspaceResources> {
+  await requireSubAccountAccess(subAccountId);
   const [pipelines, tags] = await Promise.all([
     db.pipeline.findMany({
       where: { subAccountId },
@@ -180,6 +185,7 @@ export async function createAutomation({
   description?: string;
   templateId?: string;
 }) {
+  await requireSubAccountAccess(subAccountId);
   const template = templateId
     ? WORKFLOW_TEMPLATES.find((t) => t.id === templateId)
     : undefined;
@@ -256,6 +262,8 @@ export async function saveAutomationGraph({
   edges: StoredWorkflowEdge[];
   published?: boolean;
 }) {
+  await requireSubAccountAccess(subAccountId);
+  await requireAutomationAccess(automationId);
   // Strip transient runtime status fields before persisting
   const cleanNodes: StoredWorkflowNode[] = nodes.map((n) => ({
     id: n.id,
@@ -303,6 +311,8 @@ export async function toggleAutomationPublished(
   subAccountId: string,
   published: boolean
 ) {
+  await requireSubAccountAccess(subAccountId);
+  await requireAutomationAccess(automationId);
   await db.automation.update({
     where: { id: automationId },
     data: { published },
@@ -316,6 +326,8 @@ export async function deleteAutomation(
   automationId: string,
   subAccountId: string
 ) {
+  await requireSubAccountAccess(subAccountId);
+  await requireAutomationAccess(automationId);
   await db.automation.delete({ where: { id: automationId } });
   revalidatePath(`/subaccount/${subAccountId}/automations`);
   return { deleted: true };
@@ -325,6 +337,8 @@ export async function duplicateAutomation(
   automationId: string,
   subAccountId: string
 ) {
+  await requireSubAccountAccess(subAccountId);
+  await requireAutomationAccess(automationId);
   const existing = await db.automation.findUnique({
     where: { id: automationId },
   });
@@ -358,16 +372,43 @@ export async function runAutomationTest({
   triggerPayload: Record<string, any>;
   nodes?: StoredWorkflowNode[];
   edges?: StoredWorkflowEdge[];
+  dryRun?: boolean;
 }) {
+  await requireSubAccountAccess(subAccountId);
+  await requireAutomationAccess(automationId);
   const result = await executeAutomation({
     automationId,
     triggerPayload,
     overrideNodes: nodes,
     overrideEdges: edges,
+    dryRun,
   });
 
   revalidatePath(`/subaccount/${subAccountId}/automations`);
   revalidatePath(`/subaccount/${subAccountId}/automations/${automationId}`);
+  return result;
+}
+
+export async function replayAutomationExecution({
+  executionId,
+  subAccountId,
+}: {
+  executionId: string;
+  subAccountId: string;
+}) {
+  await requireSubAccountAccess(subAccountId);
+  const exec = await db.automationExecution.findUnique({
+    where: { id: executionId },
+  });
+  if (!exec || exec.subAccountId !== subAccountId) {
+    throw new Error("Execution not found");
+  }
+  const triggerPayload = safeJson<Record<string, any>>(exec.triggerPayload, {});
+  const result = await executeAutomation({
+    automationId: exec.automationId,
+    triggerPayload,
+  });
+  revalidatePath(`/subaccount/${subAccountId}/automations`);
   return result;
 }
 
@@ -380,6 +421,9 @@ export async function triggerSubaccountAutomationsAction({
   triggerType: "CONTACT_FORM" | "STRIPE_CHECKOUT" | "TICKET_MOVED" | "WEBHOOK";
   payload: Record<string, any>;
 }) {
+  if (triggerType !== "CONTACT_FORM") {
+    await requireSubAccountAccess(subAccountId);
+  }
   await fireAutomationsForTrigger({ subAccountId, triggerType, payload });
 }
 

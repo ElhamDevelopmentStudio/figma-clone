@@ -84,7 +84,7 @@ export default function WorkflowEdge({
           {labelStr && (
             <span
               className={cn(
-                "rounded-full border px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider shadow-sm backdrop-blur-md",
+                "rounded-full border px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider shadow-sm",
                 isTrue &&
                   "border-emerald-500/35 bg-emerald-950/90 text-emerald-300",
                 isFalse && "border-rose-500/35 bg-rose-950/90 text-rose-300",
@@ -102,6 +102,7 @@ export default function WorkflowEdge({
               onClick={(e) => {
                 e.stopPropagation();
                 setEdges((eds) => eds.filter((edge) => edge.id !== id));
+                window.dispatchEvent(new CustomEvent("projex:workflow-dirty"));
               }}
               title="Disconnect edge"
               className="flex h-5 w-5 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-md transition-colors hover:border-rose-500/50 hover:bg-rose-500/15 hover:text-rose-400"

@@ -42,6 +42,50 @@ export const NODE_REGISTRY: Record<WorkflowNodeKind, NodeDefinition> = {
       { label: "Funnel Name", expr: "{{trigger.funnelName}}" },
     ],
   },
+  trigger_schedule: {
+    kind: "trigger_schedule",
+    category: "trigger",
+    label: "Scheduled (Cron)",
+    shortDesc: "Runs on a recurring cron schedule (e.g. daily digest at 09:00).",
+    triggerKey: "SCHEDULE",
+    defaultConfig: {
+      cron: "0 9 * * 1-5",
+      timezone: "UTC",
+      samplePayload: JSON.stringify({ scheduledAt: new Date().toISOString() }, null, 2),
+    },
+    sampleVariables: [{ label: "Scheduled Time", expr: "{{trigger.scheduledAt}}" }],
+  },
+  logic_loop: {
+    kind: "logic_loop",
+    category: "logic",
+    label: "Loop / Iterator",
+    shortDesc: "Iterates over an array field from previous steps or trigger payload.",
+    defaultConfig: {
+      itemsExpr: "{{trigger.items}}",
+      maxIterations: 20,
+    },
+  },
+  int_send_email: {
+    kind: "int_send_email",
+    category: "integration",
+    label: "Send Email",
+    shortDesc: "Sends a transactional email via configured provider (Resend/SMTP).",
+    defaultConfig: {
+      to: "{{trigger.email}}",
+      subject: "Welcome to Projex",
+      body: "Hi {{trigger.name}}, thanks for reaching out!",
+    },
+  },
+  int_send_sms: {
+    kind: "int_send_sms",
+    category: "integration",
+    label: "Send SMS",
+    shortDesc: "Sends an SMS notification via configured Twilio credentials.",
+    defaultConfig: {
+      to: "{{trigger.phone}}",
+      message: "Hi {{trigger.name}}, we received your request.",
+    },
+  },
   trigger_stripe_checkout: {
     kind: "trigger_stripe_checkout",
     category: "trigger",

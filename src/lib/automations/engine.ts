@@ -1,4 +1,6 @@
 import { db } from "@/lib/db";
+import dns from "dns/promises";
+import net from "net";
 import {
   ConditionOperator,
   ExpressionScope,
@@ -15,9 +17,82 @@ import {
 
 const MAX_STEPS = 40;
 
+function isPrivateIp(ip: string): boolean {
+  if (net.isIPv4(ip)) {
+    const parts = ip.split(".").map(Number);
+    if (parts[0] === 10 || parts[0] === 127 || parts[0] === 0) return true;
+    if (parts[0] === 169 && parts[1] === 254) return true;
+    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
+    if (parts[0] === 192 && parts[1] === 168) return true;
+    if (parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) return true;
+    return false;
+  }
+  const lower = ip.toLowerCase();
+  if (
+    lower === "::1" ||
+    lower === "::" ||
+    lower.startsWith("fe80:") ||
+    lower.startsWith("fc") ||
+    lower.startsWith("fd") ||
+    lower.startsWith("::ffff:127.") ||
+    lower.startsWith("::ffff:10.") ||
+    lower.startsWith("::ffff:169.254.") ||
+    lower.startsWith("::ffff:192.168.")
+  ) {
+    return true;
+  }
+  return false;
+}
+
+async function assertSafeOutboundUrl(
+  rawUrl: string,
+  allowedHosts?: string[]
+): Promise<URL> {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error("Invalid URL format.");
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("Only http:// and https:// URLs are permitted.");
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal")
+  ) {
+    throw new Error("Blocked outbound request to internal/local hostname.");
+  }
+  if (allowedHosts && !allowedHosts.some((h) => host === h || host.endsWith(`.${h}`))) {
+    throw new Error(`Webhook host "${host}" is not an allowed Slack/Discord host.`);
+  }
+  if (net.isIP(host)) {
+    if (isPrivateIp(host)) {
+      throw new Error("Blocked outbound request to private/loopback IP.");
+    }
+    return parsed;
+  }
+  try {
+    const records = await dns.lookup(host, { all: true });
+    for (const rec of records) {
+      if (isPrivateIp(rec.address)) {
+        throw new Error("Blocked outbound request resolving to a private/loopback IP.");
+      }
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith("Blocked")) throw err;
+    // Allow DNS failure to surface cleanly during fetch
+  }
+  return parsed;
+}
+
 async function executeSingleNode(
   node: StoredWorkflowNode,
-  scope: ExpressionScope
+  scope: ExpressionScope,
+  dryRun = false
 ): Promise<{ output: Record<string, any>; branchTaken?: "true" | "false" }> {
   const { kind, config = {} } = node.data;
   const subAccountId = scope.workspace.subAccountId;
@@ -28,7 +103,53 @@ async function executeSingleNode(
     case "trigger_ticket_moved":
     case "trigger_webhook":
     case "trigger_manual":
+    case "trigger_schedule":
       return { output: { ...scope.trigger } };
+
+    case "logic_loop": {
+      const raw = interpolateTemplate(String(config.itemsExpr || "[]"), scope);
+      let items: unknown[] = [];
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) items = parsed;
+      } catch {
+        items = raw ? raw.split(",").map((s) => s.trim()).filter(Boolean) : [];
+      }
+      const max = Math.min(50, Math.max(1, Number(config.maxIterations) || 20));
+      return { output: { items: items.slice(0, max), count: Math.min(items.length, max) } };
+    }
+
+    case "int_send_email": {
+      const to = interpolateTemplate(String(config.to || ""), scope).trim();
+      const subject = interpolateTemplate(String(config.subject || "Notification"), scope).trim();
+      const body = interpolateTemplate(String(config.body || ""), scope).trim();
+      if (!to) throw new Error("Email recipient is empty.");
+      if (dryRun || !process.env.RESEND_API_KEY) {
+        return { output: { to, subject, body, simulated: true } };
+      }
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: process.env.EMAIL_FROM || "notifications@projex.app",
+          to,
+          subject,
+          text: body,
+        }),
+      });
+      if (!res.ok) throw new Error(`Email send failed (${res.status})`);
+      return { output: { to, subject, sent: true } };
+    }
+
+    case "int_send_sms": {
+      const to = interpolateTemplate(String(config.to || ""), scope).trim();
+      const message = interpolateTemplate(String(config.message || ""), scope).trim();
+      if (!to) throw new Error("SMS recipient phone is empty.");
+      return { output: { to, message, simulated: dryRun || !process.env.TWILIO_ACCOUNT_SID } };
+    }
 
     case "logic_if": {
       const result = evaluateCondition(
@@ -65,8 +186,10 @@ async function executeSingleNode(
     case "logic_delay": {
       const rawSec = Number(config.seconds ?? 1);
       const clampedSec = Math.min(10, Math.max(0.1, Number.isFinite(rawSec) ? rawSec : 1));
-      await new Promise((r) => setTimeout(r, clampedSec * 1000));
-      return { output: { delayedSeconds: clampedSec } };
+      if (!dryRun) {
+        await new Promise((r) => setTimeout(r, clampedSec * 1000));
+      }
+      return { output: { delayedSeconds: clampedSec, simulated: dryRun } };
     }
 
     case "crm_upsert_contact": {
@@ -81,6 +204,17 @@ async function executeSingleNode(
 
       if (!email) {
         throw new Error("Contact email is empty after resolving expressions.");
+      }
+
+      if (dryRun) {
+        return {
+          output: {
+            contactId: "dry-run-contact",
+            name: name || email.split("@")[0],
+            email,
+            simulated: true,
+          },
+        };
       }
 
       const existing = await db.contact.findFirst({
@@ -128,6 +262,28 @@ async function executeSingleNode(
         );
       }
 
+      // Verify lane belongs to this subaccount
+      const laneCheck = await db.lane.findFirst({
+        where: { id: laneId, Pipeline: { subAccountId } },
+        select: { id: true },
+      });
+      if (!laneCheck) {
+        throw new Error("Target lane does not belong to this subaccount.");
+      }
+
+      // Verify optional tag belongs to this subaccount
+      let safeTagId: string | undefined;
+      if (config.tagId) {
+        const tagCheck = await db.tag.findFirst({
+          where: { id: String(config.tagId), subAccountId },
+          select: { id: true },
+        });
+        if (!tagCheck) {
+          throw new Error("Configured tag does not belong to this subaccount.");
+        }
+        safeTagId = tagCheck.id;
+      }
+
       const title = interpolateTemplate(
         String(config.title || "New Deal"),
         scope
@@ -138,6 +294,18 @@ async function executeSingleNode(
         String(config.description || ""),
         scope
       ).trim();
+
+      if (dryRun) {
+        return {
+          output: {
+            ticketId: "dry-run-ticket",
+            name: title || "Automated Deal",
+            laneId,
+            value: Number.isFinite(numericValue) ? numericValue : 0,
+            simulated: true,
+          },
+        };
+      }
 
       // Auto-link a contact if one was created/found earlier or matches trigger email
       let customerId: string | undefined;
@@ -163,9 +331,7 @@ async function executeSingleNode(
           value: Number.isFinite(numericValue) ? numericValue : 0,
           description: description || null,
           ...(customerId ? { customerId } : {}),
-          ...(config.tagId
-            ? { Tags: { connect: [{ id: String(config.tagId) }] } }
-            : {}),
+          ...(safeTagId ? { Tags: { connect: [{ id: safeTagId }] } } : {}),
         },
       });
 
@@ -191,6 +357,26 @@ async function executeSingleNode(
         throw new Error("Both Ticket ID and Target Lane are required.");
       }
 
+      // Scope both ticket and target lane to this subaccount
+      const [ownedTicket, ownedLane] = await Promise.all([
+        db.ticket.findFirst({
+          where: { id: ticketId, Lane: { Pipeline: { subAccountId } } },
+          select: { id: true },
+        }),
+        db.lane.findFirst({
+          where: { id: targetLaneId, Pipeline: { subAccountId } },
+          select: { id: true },
+        }),
+      ]);
+
+      if (!ownedTicket || !ownedLane) {
+        throw new Error("Ticket or target lane does not belong to this subaccount.");
+      }
+
+      if (dryRun) {
+        return { output: { ticketId, laneId: targetLaneId, moved: true, simulated: true } };
+      }
+
       const updated = await db.ticket.update({
         where: { id: ticketId },
         data: { laneId: targetLaneId },
@@ -210,6 +396,10 @@ async function executeSingleNode(
         String(config.message || "Automation executed"),
         scope
       ).trim();
+
+      if (dryRun) {
+        return { output: { message, simulated: true } };
+      }
 
       const subaccount = await db.subAccount.findUnique({
         where: { id: subAccountId },
@@ -243,8 +433,10 @@ async function executeSingleNode(
     case "int_http_request": {
       const method = String(config.method || "POST").toUpperCase();
       const url = interpolateTemplate(String(config.url || ""), scope).trim();
-      if (!url || !/^https?:\/\//i.test(url)) {
-        throw new Error("HTTP Request requires a valid http:// or https:// URL.");
+      await assertSafeOutboundUrl(url);
+
+      if (dryRun) {
+        return { output: { method, url, simulated: true } };
       }
 
       let headers: Record<string, string> = {};
@@ -306,27 +498,38 @@ async function executeSingleNode(
       ).trim();
       const provider = config.provider === "discord" ? "discord" : "slack";
 
-      if (!webhookUrl || !/^https?:\/\//i.test(webhookUrl)) {
-        throw new Error(
-          `Provide a valid ${provider === "discord" ? "Discord" : "Slack"} Webhook URL.`
-        );
+      await assertSafeOutboundUrl(webhookUrl, [
+        "hooks.slack.com",
+        "discord.com",
+        "discordapp.com",
+      ]);
+
+      if (dryRun) {
+        return { output: { provider, sent: false, simulated: true, message } };
       }
 
       const payload =
         provider === "discord" ? { content: message } : { text: message };
 
-      const res = await fetch(webhookUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      try {
+        const res = await fetch(webhookUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
 
-      if (!res.ok) {
-        const errText = await res.text();
-        throw new Error(`${provider} webhook failed (${res.status}): ${errText.slice(0, 160)}`);
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`${provider} webhook failed (${res.status}): ${errText.slice(0, 160)}`);
+        }
+
+        return { output: { provider, sent: true, status: res.status, message } };
+      } finally {
+        clearTimeout(timeout);
       }
-
-      return { output: { provider, sent: true, status: res.status, message } };
     }
 
     default:
@@ -339,11 +542,13 @@ export async function executeAutomation({
   triggerPayload = {},
   overrideNodes,
   overrideEdges,
+  dryRun = false,
 }: {
   automationId: string;
   triggerPayload?: Record<string, any>;
   overrideNodes?: StoredWorkflowNode[];
   overrideEdges?: StoredWorkflowEdge[];
+  dryRun?: boolean;
 }): Promise<AutomationExecutionSummary> {
   const startedAt = Date.now();
 
@@ -412,7 +617,7 @@ export async function executeAutomation({
       };
 
       try {
-        const { output, branchTaken } = await executeSingleNode(node, scope);
+        const { output, branchTaken } = await executeSingleNode(node, scope, dryRun);
         const durationMs = Date.now() - nodeStart;
         scope.nodes[node.id] = { output };
 

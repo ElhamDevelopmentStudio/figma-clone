@@ -40,12 +40,16 @@ export function getNodeIcon(kind: WorkflowNodeKind) {
       return Webhook;
     case "trigger_manual":
       return Play;
+    case "trigger_schedule":
+      return Clock;
     case "logic_if":
       return GitBranch;
     case "logic_transform":
       return Sliders;
     case "logic_delay":
       return Clock;
+    case "logic_loop":
+      return ArrowRightLeft;
     case "crm_upsert_contact":
       return UserPlus;
     case "crm_create_ticket":
@@ -57,7 +61,11 @@ export function getNodeIcon(kind: WorkflowNodeKind) {
     case "int_http_request":
       return Globe;
     case "int_slack_discord":
+    case "int_send_email":
+    case "int_send_sms":
       return MessageSquare;
+    default:
+      return Zap;
   }
 }
 
@@ -204,18 +212,20 @@ const WorkflowNodeComponent = memo(({ id, data, selected }: NodeProps) => {
         },
       },
     ]);
+    window.dispatchEvent(new CustomEvent("projex:workflow-dirty"));
   };
 
   const handleDelete = (e: React.MouseEvent) => {
     e.stopPropagation();
     setNodes((nds) => nds.filter((n) => n.id !== id));
     setEdges((eds) => eds.filter((edge) => edge.source !== id && edge.target !== id));
+    window.dispatchEvent(new CustomEvent("projex:workflow-dirty"));
   };
 
   return (
     <div
       className={cn(
-        "group relative w-[272px] border bg-card/95 text-card-foreground transition-all duration-150 backdrop-blur-md",
+        "group relative w-[272px] border bg-card text-card-foreground transition-colors duration-150",
         // Signature n8n trigger pill-left silhouette vs crisp rounded action node
         isTrigger ? "rounded-l-[22px] rounded-r-2xl" : "rounded-2xl",
         "shadow-[0_1px_0_0_rgba(255,255,255,0.06)_inset,0_12px_30px_-14px_rgba(0,0,0,0.65)]",
@@ -231,7 +241,7 @@ const WorkflowNodeComponent = memo(({ id, data, selected }: NodeProps) => {
       {/* Floating Quick-Action Pill on Hover / Select */}
       <div
         className={cn(
-          "nodrag nopan absolute -top-8 right-2 flex items-center gap-0.5 rounded-lg border border-border/80 bg-background/95 p-0.5 shadow-lg backdrop-blur-md transition-all duration-150",
+          "nodrag nopan absolute -top-8 right-2 flex items-center gap-0.5 rounded-lg border border-border/80 bg-background p-0.5 shadow-lg transition-all duration-150",
           selected
             ? "opacity-100 translate-y-0"
             : "pointer-events-none opacity-0 translate-y-1 group-hover:pointer-events-auto group-hover:opacity-100 group-hover:translate-y-0"

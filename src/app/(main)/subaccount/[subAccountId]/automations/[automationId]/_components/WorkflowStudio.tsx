@@ -119,7 +119,50 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
   );
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
+  const [dryRun, setDryRun] = useState(true);
   const [dirty, setDirty] = useState(false);
+
+  // Canvas Undo / Redo snapshot stack
+  const [undoStack, setUndoStack] = useState<{ nodes: Node[]; edges: Edge[] }[]>([]);
+  const [redoStack, setRedoStack] = useState<{ nodes: Node[]; edges: Edge[] }[]>([]);
+
+  const pushSnapshot = useCallback(() => {
+    setUndoStack((prev) => [
+      ...prev.slice(-29),
+      { nodes: reactFlow.getNodes(), edges: reactFlow.getEdges() },
+    ]);
+    setRedoStack([]);
+  }, [reactFlow]);
+
+  const handleUndoCanvas = useCallback(() => {
+    setUndoStack((prev) => {
+      if (prev.length === 0) return prev;
+      const last = prev[prev.length - 1];
+      setRedoStack((r) => [
+        ...r,
+        { nodes: reactFlow.getNodes(), edges: reactFlow.getEdges() },
+      ]);
+      setNodes(last.nodes);
+      setEdges(last.edges);
+      setDirty(true);
+      return prev.slice(0, -1);
+    });
+  }, [reactFlow, setNodes, setEdges]);
+
+  const handleRedoCanvas = useCallback(() => {
+    setRedoStack((prev) => {
+      if (prev.length === 0) return prev;
+      const last = prev[prev.length - 1];
+      setUndoStack((u) => [
+        ...u,
+        { nodes: reactFlow.getNodes(), edges: reactFlow.getEdges() },
+      ]);
+      setNodes(last.nodes);
+      setEdges(last.edges);
+      setDirty(true);
+      return prev.slice(0, -1);
+    });
+  }, [reactFlow, setNodes, setEdges]);
 
   // Execution history & bottom debugger drawer
   const [executions, setExecutions] = useState<AutomationExecutionSummary[]>(
@@ -237,8 +280,8 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
         automationId: initialAutomation.id,
         subAccountId,
         name,
-        nodes: nodes as unknown as StoredWorkflowNode[],
-        edges: edges as unknown as StoredWorkflowEdge[],
+        nodes: reactFlow.getNodes() as unknown as StoredWorkflowNode[],
+        edges: reactFlow.getEdges() as unknown as StoredWorkflowEdge[],
         published,
       });
       setDirty(false);
@@ -248,7 +291,7 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
     } finally {
       setSaving(false);
     }
-  }, [initialAutomation.id, subAccountId, name, nodes, edges, published]);
+  }, [initialAutomation.id, subAccountId, name, published, reactFlow]);
 
   const handleToggleLive = async (next: boolean) => {
     setPublished(next);
@@ -274,6 +317,7 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
 
   const handleDuplicateSelected = useCallback(() => {
     if (!selectedNode) return;
+    pushSnapshot();
     const newId = `n-${uuid().slice(0, 8)}`;
     const copy: Node = {
       id: newId,
@@ -295,6 +339,7 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
 
   const handleDeleteSelected = useCallback(() => {
     if (!selectedNodeId) return;
+    pushSnapshot();
     setNodes((nds) => nds.filter((n) => n.id !== selectedNodeId));
     setEdges((eds) =>
       eds.filter(
@@ -337,8 +382,9 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
         automationId: initialAutomation.id,
         subAccountId,
         triggerPayload,
-        nodes: nodes as unknown as StoredWorkflowNode[],
-        edges: edges as unknown as StoredWorkflowEdge[],
+        nodes: reactFlow.getNodes() as unknown as StoredWorkflowNode[],
+        edges: reactFlow.getEdges() as unknown as StoredWorkflowEdge[],
+        dryRun,
       });
 
       const stepMap = new Map(result.steps.map((s) => [s.nodeId, s]));
@@ -376,7 +422,7 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
 
       if (result.status === "SUCCESS") {
         toast.success(
-          `Executed ${result.steps.length} nodes in ${result.durationMs}ms`
+          `${dryRun ? "Dry-run simulated" : "Executed"} ${result.steps.length} nodes in ${result.durationMs}ms`
         );
       } else {
         toast.error(result.error || "Execution finished with an error");
@@ -412,8 +458,23 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    const onExternalDirty = () => setDirty(true);
+    window.addEventListener("projex:workflow-dirty", onExternalDirty);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("projex:workflow-dirty", onExternalDirty);
+    };
   }, [handleSave, handleDuplicateSelected]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
 
   const onDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -535,6 +596,43 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
             <span>Save</span>
           </Button>
 
+          <div className="hidden md:flex items-center gap-1">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={undoStack.length === 0}
+              onClick={handleUndoCanvas}
+              aria-label="Undo workflow change"
+              className="h-8 px-2 text-xs border-border/80 bg-card"
+            >
+              Undo
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={redoStack.length === 0}
+              onClick={handleRedoCanvas}
+              aria-label="Redo workflow change"
+              className="h-8 px-2 text-xs border-border/80 bg-card"
+            >
+              Redo
+            </Button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setDryRun((v) => !v)}
+            aria-pressed={dryRun}
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors",
+              dryRun
+                ? "border-amber-500/40 bg-amber-500/10 text-amber-400"
+                : "border-border/80 bg-card text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <span>{dryRun ? "Dry-Run: ON" : "Dry-Run: OFF"}</span>
+          </button>
+
           <Button
             size="sm"
             disabled={running}
@@ -546,7 +644,7 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
             ) : (
               <Play className="h-3 w-3 fill-current" />
             )}
-            <span>Execute</span>
+            <span>{dryRun ? "Simulate" : "Execute"}</span>
           </Button>
         </div>
       </header>

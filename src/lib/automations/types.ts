@@ -7,10 +7,12 @@ export type WorkflowNodeKind =
   | "trigger_ticket_moved"
   | "trigger_webhook"
   | "trigger_manual"
+  | "trigger_schedule"
   // Flow & Logic
   | "logic_if"
   | "logic_transform"
   | "logic_delay"
+  | "logic_loop"
   // Projex CRM
   | "crm_upsert_contact"
   | "crm_create_ticket"
@@ -18,7 +20,9 @@ export type WorkflowNodeKind =
   | "crm_notify"
   // Integrations
   | "int_http_request"
-  | "int_slack_discord";
+  | "int_slack_discord"
+  | "int_send_email"
+  | "int_send_sms";
 
 export type WorkflowNodeData = {
   kind: WorkflowNodeKind;
