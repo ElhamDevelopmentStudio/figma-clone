@@ -7,11 +7,13 @@ import {
   AlignLeft,
   AlignRight,
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   ClipboardPaste,
   Copy,
   Eye,
   EyeOff,
+  Grid2x2,
   Laptop,
   Paintbrush,
   SlidersHorizontal,
@@ -22,6 +24,7 @@ import {
 import { toast } from "sonner";
 import {
   AnimationPreset,
+  AutoLayoutConfig,
   DeviceTypes,
   getEffectiveStyles,
   useEditor,
@@ -260,6 +263,39 @@ export default function StudioInspector({
     });
   };
 
+  const updateAutoLayout = (patch: Partial<AutoLayoutConfig>) => {
+    if (!hasSelection) return;
+    const current: AutoLayoutConfig = el.autoLayout || {
+      enabled: false,
+      mode: "stack-v",
+      gap: 16,
+      columnsDesktop: 3,
+      columnsTablet: 2,
+      columnsMobile: 1,
+      alignItems: "stretch",
+      justifyContent: "flex-start",
+      widthMode: "fill",
+      autoStackOnMobile: true,
+      fluidPadding: true,
+    };
+    dispatch({
+      type: "UPDATE_ELEMENT",
+      payload: {
+        elementDetails: {
+          ...el,
+          autoLayout: {
+            ...current,
+            ...patch,
+          },
+        },
+      },
+    });
+  };
+
+  const isContainerEl = Boolean(
+    hasSelection && Array.isArray(el.content)
+  );
+
   const toggleDeviceVisibility = (targetDevice: DeviceTypes) => {
     if (!hasSelection) return;
     const current = el.hiddenOn || [];
@@ -458,6 +494,309 @@ export default function StudioInspector({
           </div>
         ) : (
           <>
+            {/* Figma-Style Auto Layout & Full Responsive Sizing */}
+            {styleState === "normal" && (
+              <section className="space-y-3 border-b border-border/60 pb-4">
+                <div className="flex items-center justify-between">
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                    Auto Layout
+                  </p>
+                  {isContainerEl && (
+                    <button
+                      type="button"
+                      data-testid="toggle-auto-layout"
+                      onClick={() =>
+                        updateAutoLayout({
+                          enabled: !el.autoLayout?.enabled,
+                        })
+                      }
+                      className={cn(
+                        "rounded-md border px-2 py-0.5 font-mono text-[10px] font-medium transition-colors",
+                        el.autoLayout?.enabled
+                          ? "border-primary/50 bg-primary/15 text-primary"
+                          : "border-border/80 bg-card text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {el.autoLayout?.enabled ? "Active" : "+ Enable"}
+                    </button>
+                  )}
+                </div>
+
+                {/* Width Sizing Mode for ALL elements (Fill / Hug / Fixed) */}
+                {!isBody && (
+                  <div className="space-y-1">
+                    <label className="text-[11px] text-muted-foreground">
+                      Width Sizing
+                    </label>
+                    <div className="grid grid-cols-3 rounded-lg border border-border/80 bg-card p-0.5 text-[11px]">
+                      {(
+                        [
+                          { id: "fill", label: "Fill" },
+                          { id: "hug", label: "Hug" },
+                          { id: "fixed", label: "Fixed" },
+                        ] as const
+                      ).map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => updateAutoLayout({ widthMode: m.id })}
+                          className={cn(
+                            "rounded-md py-1 font-medium transition-colors",
+                            (el.autoLayout?.widthMode || "fixed") === m.id
+                              ? "bg-muted text-primary"
+                              : "text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {isContainerEl && el.autoLayout?.enabled && (
+                  <div className="space-y-3 pt-1">
+                    {/* Layout Mode: Vertical Stack / Horizontal Row / Responsive Grid */}
+                    <div className="grid grid-cols-3 rounded-lg border border-border/80 bg-card p-0.5 text-[11px]">
+                      {(
+                        [
+                          { id: "stack-v", label: "Stack", icon: ArrowDown },
+                          { id: "stack-h", label: "Row", icon: ArrowRight },
+                          { id: "grid", label: "Grid", icon: Grid2x2 },
+                        ] as const
+                      ).map((m) => {
+                        const Icon = m.icon;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            data-testid={`al-mode-${m.id}`}
+                            onClick={() => updateAutoLayout({ mode: m.id })}
+                            className={cn(
+                              "flex items-center justify-center gap-1 rounded-md py-1.5 font-medium transition-colors",
+                              el.autoLayout?.mode === m.id
+                                ? "bg-muted text-primary"
+                                : "text-muted-foreground hover:text-foreground"
+                            )}
+                          >
+                            <Icon className="h-3 w-3" />
+                            <span>{m.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Responsive Grid Columns per Breakpoint */}
+                    {el.autoLayout.mode === "grid" && (
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <div className="space-y-1">
+                          <label className="text-[10px] text-muted-foreground">
+                            Desktop cols
+                          </label>
+                          <Input
+                            data-testid="al-cols-desktop"
+                            type="number"
+                            min={1}
+                            max={6}
+                            value={el.autoLayout.columnsDesktop ?? 3}
+                            onChange={(e) =>
+                              updateAutoLayout({
+                                columnsDesktop: Number(e.target.value),
+                              })
+                            }
+                            className="h-7 font-mono text-xs"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-[10px] text-muted-foreground">
+                            Tablet cols
+                          </label>
+                          <Input
+                            data-testid="al-cols-tablet"
+                            type="number"
+                            min={1}
+                            max={4}
+                            value={el.autoLayout.columnsTablet ?? 2}
+                            onChange={(e) =>
+                              updateAutoLayout({
+                                columnsTablet: Number(e.target.value),
+                              })
+                            }
+                            className="h-7 font-mono text-xs"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-[10px] text-muted-foreground">
+                            Mobile cols
+                          </label>
+                          <Input
+                            data-testid="al-cols-mobile"
+                            type="number"
+                            min={1}
+                            max={2}
+                            value={el.autoLayout.columnsMobile ?? 1}
+                            onChange={(e) =>
+                              updateAutoLayout({
+                                columnsMobile: Number(e.target.value),
+                              })
+                            }
+                            className="h-7 font-mono text-xs"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Figma 9-Point Alignment Matrix + Gap */}
+                    <div className="grid grid-cols-2 gap-3 items-start">
+                      <div className="space-y-1">
+                        <label className="text-[10.5px] text-muted-foreground">
+                          Alignment
+                        </label>
+                        <div className="grid grid-cols-3 gap-1 rounded-lg border border-border/80 bg-card p-1.5">
+                          {(
+                            [
+                              ["flex-start", "flex-start"],
+                              ["center", "flex-start"],
+                              ["flex-end", "flex-start"],
+                              ["flex-start", "center"],
+                              ["center", "center"],
+                              ["flex-end", "center"],
+                              ["flex-start", "flex-end"],
+                              ["center", "flex-end"],
+                              ["flex-end", "flex-end"],
+                            ] as const
+                          ).map(([align, justify], idx) => {
+                            const isActive =
+                              el.autoLayout?.alignItems === align &&
+                              el.autoLayout?.justifyContent === justify;
+                            return (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={() =>
+                                  updateAutoLayout({
+                                    alignItems: align,
+                                    justifyContent: justify,
+                                  })
+                                }
+                                className={cn(
+                                  "flex h-5 items-center justify-center rounded transition-colors hover:bg-muted",
+                                  isActive && "bg-primary/20"
+                                )}
+                                title={`Align ${align} / ${justify}`}
+                              >
+                                <span
+                                  className={cn(
+                                    "h-1.5 w-1.5 rounded-full",
+                                    isActive
+                                      ? "bg-primary scale-125"
+                                      : "bg-muted-foreground/50"
+                                  )}
+                                />
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="space-y-1">
+                          <label className="text-[10.5px] text-muted-foreground">
+                            Gap (px)
+                          </label>
+                          <Input
+                            type="number"
+                            min={0}
+                            max={120}
+                            value={el.autoLayout.gap ?? 16}
+                            onChange={(e) =>
+                              updateAutoLayout({ gap: Number(e.target.value) })
+                            }
+                            className="h-7 font-mono text-xs"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-[10.5px] text-muted-foreground">
+                            Max Width
+                          </label>
+                          <select
+                            value={el.autoLayout.maxWidth || "none"}
+                            onChange={(e) =>
+                              updateAutoLayout({ maxWidth: e.target.value })
+                            }
+                            className="h-7 w-full rounded-md border border-input bg-background px-1.5 font-mono text-[10.5px]"
+                          >
+                            <option value="none">Full (100%)</option>
+                            <option value="1200px">1200px</option>
+                            <option value="960px">960px</option>
+                            <option value="720px">720px</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Automatic Responsive Toggles */}
+                    <div className="flex flex-wrap gap-1.5">
+                      {el.autoLayout.mode === "stack-h" && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateAutoLayout({
+                                autoStackOnMobile:
+                                  el.autoLayout?.autoStackOnMobile === false,
+                              })
+                            }
+                            className={cn(
+                              "rounded-md border px-2 py-1 text-[10px] font-medium transition-colors",
+                              el.autoLayout.autoStackOnMobile !== false
+                                ? "border-primary/40 bg-primary/10 text-primary"
+                                : "border-border/70 bg-card text-muted-foreground"
+                            )}
+                          >
+                            Auto-stack Mobile
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateAutoLayout({
+                                wrap: !el.autoLayout?.wrap,
+                              })
+                            }
+                            className={cn(
+                              "rounded-md border px-2 py-1 text-[10px] font-medium transition-colors",
+                              el.autoLayout.wrap
+                                ? "border-primary/40 bg-primary/10 text-primary"
+                                : "border-border/70 bg-card text-muted-foreground"
+                            )}
+                          >
+                            Wrap items
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateAutoLayout({
+                            fluidPadding: el.autoLayout?.fluidPadding === false,
+                          })
+                        }
+                        className={cn(
+                          "rounded-md border px-2 py-1 text-[10px] font-medium transition-colors",
+                          el.autoLayout.fluidPadding !== false
+                            ? "border-primary/40 bg-primary/10 text-primary"
+                            : "border-border/70 bg-card text-muted-foreground"
+                        )}
+                      >
+                        Fluid padding
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
+
             {/* Contextual Content Section */}
             {!Array.isArray(el.content) && styleState === "normal" && (
               <section className="space-y-2.5 border-b border-border/60 pb-4">

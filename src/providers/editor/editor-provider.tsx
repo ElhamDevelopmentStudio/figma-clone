@@ -20,12 +20,30 @@ export type ElementAnimation = {
   delay?: number;
 };
 
+export type AutoLayoutConfig = {
+  enabled: boolean;
+  mode: "stack-v" | "stack-h" | "grid";
+  wrap?: boolean;
+  gap?: number;
+  columnsDesktop?: number;
+  columnsTablet?: number;
+  columnsMobile?: number;
+  alignItems?: "flex-start" | "center" | "flex-end" | "stretch";
+  justifyContent?: "flex-start" | "center" | "flex-end" | "space-between";
+  widthMode?: "fill" | "hug" | "fixed";
+  maxWidth?: string;
+  autoStackOnMobile?: boolean;
+  autoStackOnTablet?: boolean;
+  fluidPadding?: boolean;
+};
+
 export type EditorElement = {
   id: string;
   styles: React.CSSProperties;
   tabletStyles?: React.CSSProperties;
   mobileStyles?: React.CSSProperties;
   hoverStyles?: React.CSSProperties;
+  autoLayout?: AutoLayoutConfig;
   hiddenOn?: DeviceTypes[];
   locked?: boolean;
   hidden?: boolean;
@@ -291,26 +309,151 @@ const initialState: EditorState = {
 };
 
 /**
- * Merges base Desktop styles with active breakpoint overrides for accurate canvas preview.
+ * Computes Auto Layout CSS properties for a given breakpoint so Edit Mode
+ * matches published media queries 1:1.
+ */
+export function computeAutoLayoutStyles(
+  el: EditorElement,
+  device: DeviceTypes
+): React.CSSProperties {
+  const al = el.autoLayout;
+  const out: React.CSSProperties = {};
+
+  // Automatic responsive fallback for legacy 2Col / 3Col even before Auto Layout is explicitly enabled
+  if (!al?.enabled) {
+    if ((el.type === "2Col" || el.type === "3Col") && device === "Mobile") {
+      out.display = "flex";
+      out.flexDirection = "column";
+      out.alignItems = "stretch";
+    }
+    if (al?.widthMode === "fill") {
+      out.width = "100%";
+      out.flex = "1 1 0%";
+      out.minWidth = 0;
+    } else if (al?.widthMode === "hug") {
+      out.width = "fit-content";
+      out.maxWidth = "100%";
+    }
+    return out;
+  }
+
+  const gapPx = `${al.gap ?? 16}px`;
+
+  if (al.mode === "grid") {
+    const cols =
+      device === "Mobile"
+        ? al.columnsMobile ?? 1
+        : device === "Tablet"
+          ? al.columnsTablet ?? Math.min(2, al.columnsDesktop ?? 2)
+          : al.columnsDesktop ?? 3;
+    out.display = "grid";
+    out.gridTemplateColumns = `repeat(${Math.max(1, cols)}, minmax(0, 1fr))`;
+    out.gap = gapPx;
+    if (al.alignItems) out.alignItems = al.alignItems;
+  } else {
+    const isHorizontal = al.mode === "stack-h";
+    const shouldStack =
+      isHorizontal &&
+      ((device === "Mobile" && al.autoStackOnMobile !== false) ||
+        (device === "Tablet" && al.autoStackOnTablet === true));
+
+    out.display = "flex";
+    out.flexDirection = shouldStack
+      ? "column"
+      : isHorizontal
+        ? "row"
+        : "column";
+    out.flexWrap = al.wrap && !shouldStack ? "wrap" : "nowrap";
+    out.gap = gapPx;
+    if (al.alignItems) {
+      out.alignItems = shouldStack ? "stretch" : al.alignItems;
+    }
+    if (al.justifyContent) out.justifyContent = al.justifyContent;
+  }
+
+  // Sizing mode
+  if (al.widthMode === "fill") {
+    out.width = "100%";
+    out.flex = "1 1 0%";
+    out.minWidth = 0;
+  } else if (al.widthMode === "hug") {
+    out.width = "fit-content";
+    out.maxWidth = "100%";
+  }
+
+  if (al.maxWidth && al.maxWidth !== "none") {
+    out.maxWidth = al.maxWidth;
+    out.marginLeft = "auto";
+    out.marginRight = "auto";
+    out.width = "100%";
+  }
+
+  // Fluid padding scaling on Mobile/Tablet so spacious desktop sections fit phones cleanly
+  if (al.fluidPadding !== false && device !== "Desktop") {
+    const factor = device === "Mobile" ? 0.45 : 0.72;
+    const scalePx = (v: unknown) => {
+      if (typeof v !== "string") return undefined;
+      const num = parseFloat(v);
+      if (!Number.isFinite(num) || num <= 20) return undefined;
+      return `${Math.max(16, Math.round(num * factor))}px`;
+    };
+    const pt = scalePx(el.styles?.paddingTop);
+    const pb = scalePx(el.styles?.paddingBottom);
+    const pl = scalePx(el.styles?.paddingLeft);
+    const pr = scalePx(el.styles?.paddingRight);
+    if (pt) out.paddingTop = pt;
+    if (pb) out.paddingBottom = pb;
+    if (pl) out.paddingLeft = pl;
+    if (pr) out.paddingRight = pr;
+  }
+
+  return out;
+}
+
+/**
+ * Merges base Desktop styles, Auto Layout rules, and active breakpoint overrides
+ * for 100% accurate live canvas preview.
  */
 export function getEffectiveStyles(
   el: EditorElement,
   device: DeviceTypes
 ): React.CSSProperties {
+  const autoStyles = computeAutoLayoutStyles(el, device);
+
+  // Automatic fluid heading scale on Mobile so 48px+ headlines never overflow 390px screens
+  const fluidTextPatch: React.CSSProperties = {};
+  if (device === "Mobile" && el.type === "text" && !el.mobileStyles?.fontSize) {
+    const rawFs = el.styles?.fontSize;
+    if (typeof rawFs === "string" && rawFs.endsWith("px")) {
+      const px = parseFloat(rawFs);
+      if (Number.isFinite(px) && px >= 34) {
+        fluidTextPatch.fontSize = `${Math.max(26, Math.round(px * 0.68))}px`;
+      }
+    }
+  }
+
   if (device === "Mobile") {
     return {
+      maxWidth: "100%",
       ...el.styles,
+      ...autoStyles,
+      ...fluidTextPatch,
       ...(el.tabletStyles || {}),
       ...(el.mobileStyles || {}),
     };
   }
   if (device === "Tablet") {
     return {
+      maxWidth: "100%",
       ...el.styles,
+      ...autoStyles,
       ...(el.tabletStyles || {}),
     };
   }
-  return el.styles || {};
+  return {
+    ...el.styles,
+    ...autoStyles,
+  };
 }
 
 /**
@@ -358,7 +501,9 @@ const cloneWithFreshIds = (el: EditorElement): EditorElement => ({
   tabletStyles: el.tabletStyles ? { ...el.tabletStyles } : undefined,
   mobileStyles: el.mobileStyles ? { ...el.mobileStyles } : undefined,
   hoverStyles: el.hoverStyles ? { ...el.hoverStyles } : undefined,
+  autoLayout: el.autoLayout ? { ...el.autoLayout } : undefined,
   hiddenOn: el.hiddenOn ? [...el.hiddenOn] : undefined,
+  animation: el.animation ? { ...el.animation } : undefined,
   content: Array.isArray(el.content)
     ? el.content.map(cloneWithFreshIds)
     : { ...el.content },
