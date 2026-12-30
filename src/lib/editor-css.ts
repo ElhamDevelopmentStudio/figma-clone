@@ -1,8 +1,6 @@
 import type React from "react";
-import {
-  computeAutoLayoutStyles,
-  type EditorElement,
-} from "@/providers/editor/editor-provider";
+import type { EditorElement } from "@/providers/editor/editor-provider";
+import { computeAutoLayoutStyles } from "./editor-layout";
 
 const UNITLESS_PROPS = new Set([
   "opacity",

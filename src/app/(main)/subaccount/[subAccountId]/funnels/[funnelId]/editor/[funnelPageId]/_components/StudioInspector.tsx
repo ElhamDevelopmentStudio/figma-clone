@@ -154,8 +154,10 @@ type PageOption = {
 
 export default function StudioInspector({
   funnelPages = [],
+  className,
 }: {
   funnelPages?: PageOption[];
+  className?: string;
 }) {
   const { state, dispatch } = useEditor();
   const [styleState, setStyleState] = useState<"normal" | "hover">("normal");
@@ -309,7 +311,12 @@ export default function StudioInspector({
   };
 
   return (
-    <aside className="hidden xl:flex w-[296px] shrink-0 flex-col border-l border-border/80 bg-background select-none">
+    <aside
+      className={cn(
+        "hidden xl:flex w-[296px] shrink-0 flex-col border-l border-border/80 bg-background select-none",
+        className
+      )}
+    >
       {/* Header */}
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-border/70 px-3.5">
         <div className="flex min-w-0 items-center gap-2">
@@ -450,11 +457,70 @@ export default function StudioInspector({
                   : `Editing ${device} override`}
             </span>
             {styleState === "normal" && device !== "Desktop" && (
-              <span className="rounded bg-primary/15 px-1.5 py-0.5 text-primary">
-                {device}
-              </span>
+              <div className="flex items-center gap-1.5">
+                {((device === "Tablet" &&
+                  el.tabletStyles &&
+                  Object.keys(el.tabletStyles).length > 0) ||
+                  (device === "Mobile" &&
+                    el.mobileStyles &&
+                    Object.keys(el.mobileStyles).length > 0)) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      dispatch({
+                        type: "UPDATE_ELEMENT",
+                        payload: {
+                          elementDetails: {
+                            ...el,
+                            ...(device === "Tablet"
+                              ? { tabletStyles: {} }
+                              : { mobileStyles: {} }),
+                          },
+                        },
+                      });
+                      toast.success(`Reset ${device} overrides`);
+                    }}
+                    className="rounded border border-border/80 bg-background px-1.5 py-0.5 text-[10px] font-medium text-foreground hover:border-primary hover:text-primary"
+                  >
+                    Reset overrides
+                  </button>
+                )}
+                <span className="rounded bg-primary/15 px-1.5 py-0.5 text-primary">
+                  {device}
+                </span>
+              </div>
             )}
           </div>
+
+          {!Array.isArray(el.content) && (
+            <div className="flex items-center gap-2 pt-1">
+              <span className="text-[10px] text-muted-foreground shrink-0">
+                Anchor #
+              </span>
+              <input
+                type="text"
+                aria-label="Element Anchor ID"
+                placeholder="e.g. pricing"
+                value={String((el.content as any)?.anchorId || "")}
+                onChange={(e) => {
+                  if (Array.isArray(el.content)) return;
+                  dispatch({
+                    type: "UPDATE_ELEMENT",
+                    payload: {
+                      elementDetails: {
+                        ...el,
+                        content: {
+                          ...el.content,
+                          anchorId: e.target.value.replace(/[^a-zA-Z0-9_-]/g, ""),
+                        } as any,
+                      },
+                    },
+                  });
+                }}
+                className="h-6 flex-1 rounded border border-border/70 bg-background px-2 font-mono text-[10px] text-foreground outline-none focus:border-primary"
+              />
+            </div>
+          )}
         </div>
       )}
 
@@ -1020,6 +1086,65 @@ export default function StudioInspector({
                         />
                       </div>
                     </div>
+                    <div className="space-y-1.5 pt-1">
+                      <div className="flex items-center justify-between">
+                        <label className="text-[11px] text-muted-foreground">
+                          Nav Links ({(el.content.navLinks || []).length})
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateContent({
+                              navLinks: [
+                                ...(el.content.navLinks || []),
+                                { label: "New Link", href: "#" },
+                              ],
+                            })
+                          }
+                          className="rounded border border-border px-1.5 py-0.5 text-[10px] hover:border-primary hover:text-primary"
+                        >
+                          + Add
+                        </button>
+                      </div>
+                      {(el.content.navLinks || []).map((link, idx) => (
+                        <div key={idx} className="flex items-center gap-1">
+                          <Input
+                            value={link.label}
+                            onChange={(e) => {
+                              const next = [...(el.content.navLinks || [])];
+                              next[idx] = { ...next[idx], label: e.target.value };
+                              updateContent({ navLinks: next });
+                            }}
+                            className="h-7 text-[11px]"
+                            placeholder="Label"
+                          />
+                          <Input
+                            value={link.href}
+                            onChange={(e) => {
+                              const next = [...(el.content.navLinks || [])];
+                              next[idx] = { ...next[idx], href: e.target.value };
+                              updateContent({ navLinks: next });
+                            }}
+                            className="h-7 font-mono text-[11px]"
+                            placeholder="#href"
+                          />
+                          <button
+                            type="button"
+                            aria-label="Remove nav link"
+                            onClick={() =>
+                              updateContent({
+                                navLinks: (el.content.navLinks || []).filter(
+                                  (_, i) => i !== idx
+                                ),
+                              })
+                            }
+                            className="px-1 text-xs text-muted-foreground hover:text-destructive"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                    </div>
                   </>
                 )}
 
@@ -1069,6 +1194,79 @@ export default function StudioInspector({
                           }
                           className="h-8 font-mono text-xs"
                         />
+                      </div>
+                    )}
+                    {(el.type === "faq" ||
+                      el.type === "testimonials" ||
+                      el.type === "stats" ||
+                      el.type === "tabs") && (
+                      <div className="space-y-1.5 pt-1">
+                        <div className="flex items-center justify-between">
+                          <label className="text-[11px] text-muted-foreground">
+                            Items ({(el.content.items || []).length})
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateContent({
+                                items: [
+                                  ...(el.content.items || []),
+                                  {
+                                    title: "New Item",
+                                    body: "Details",
+                                    value: el.type === "stats" ? "99%" : undefined,
+                                  },
+                                ],
+                              })
+                            }
+                            className="rounded border border-border px-1.5 py-0.5 text-[10px] hover:border-primary hover:text-primary"
+                          >
+                            + Add Item
+                          </button>
+                        </div>
+                        {(el.content.items || []).map((item, idx) => (
+                          <div
+                            key={idx}
+                            className="space-y-1 rounded-md border border-border/60 p-1.5"
+                          >
+                            <div className="flex items-center gap-1">
+                              <Input
+                                value={item.title}
+                                onChange={(e) => {
+                                  const next = [...(el.content.items || [])];
+                                  next[idx] = { ...next[idx], title: e.target.value };
+                                  updateContent({ items: next });
+                                }}
+                                className="h-7 text-[11px]"
+                                placeholder="Title"
+                              />
+                              <button
+                                type="button"
+                                aria-label="Remove item"
+                                onClick={() =>
+                                  updateContent({
+                                    items: (el.content.items || []).filter(
+                                      (_, i) => i !== idx
+                                    ),
+                                  })
+                                }
+                                className="px-1 text-xs text-muted-foreground hover:text-destructive"
+                              >
+                                ×
+                              </button>
+                            </div>
+                            <Input
+                              value={item.body}
+                              onChange={(e) => {
+                                const next = [...(el.content.items || [])];
+                                next[idx] = { ...next[idx], body: e.target.value };
+                                updateContent({ items: next });
+                              }}
+                              className="h-7 text-[11px]"
+                              placeholder="Body"
+                            />
+                          </div>
+                        ))}
                       </div>
                     )}
                   </>

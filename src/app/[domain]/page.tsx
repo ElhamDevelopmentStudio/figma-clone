@@ -1,21 +1,39 @@
 import { db } from "@/lib/db";
-import { getDomainContent } from "@/lib/queries";
-import EditorProvider from "@/providers/editor/editor-provider";
+import LivePageRenderer from "@/components/funnel/LivePageRenderer";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import React from "react";
-import FunnelEditor from "../(main)/subaccount/[subAccountId]/funnels/[funnelId]/editor/[funnelPageId]/_components/funnel-editor";
+import { after } from "next/server";
+import Script from "next/script";
+import React, { cache } from "react";
+
+const getPublishedRootPage = cache(async (subDomainName: string) => {
+  return db.funnel.findUnique({
+    where: { subDomainName },
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      subAccountId: true,
+      FunnelPages: {
+        where: { pathName: "" },
+        take: 1,
+      },
+    },
+  });
+});
 
 export async function generateMetadata(props: {
   params: Promise<{ domain: string }>;
 }): Promise<Metadata> {
   const params = await props.params;
-  const domainData = await getDomainContent(params.domain.slice(0, -1));
-  const pageData = domainData?.FunnelPages.find((page) => !page.pathName);
+  const domainData = await getPublishedRootPage(params.domain.slice(0, -1));
+  const pageData = domainData?.FunnelPages[0];
   if (!pageData) return {};
 
-  const title = pageData.seoTitle || pageData.name || domainData?.name || "Projex";
-  const description = pageData.seoDescription || domainData?.description || undefined;
+  const title =
+    pageData.seoTitle || pageData.name || domainData?.name || "Projex";
+  const description =
+    pageData.seoDescription || domainData?.description || undefined;
   return {
     title,
     description,
@@ -29,35 +47,38 @@ export async function generateMetadata(props: {
 
 const Page = async (props: { params: Promise<{ domain: string }> }) => {
   const params = await props.params;
-  const domainData = await getDomainContent(params.domain.slice(0, -1));
-  if (!domainData) return notFound();
+  const domainData = await getPublishedRootPage(params.domain.slice(0, -1));
+  const pageData = domainData?.FunnelPages[0];
 
-  const pageData = domainData.FunnelPages.find((page) => !page.pathName);
+  if (!domainData || !pageData) return notFound();
 
-  if (!pageData) return notFound();
-
-  await db.funnelPage.update({
-    where: {
-      id: pageData.id,
-    },
-    data: {
-      visits: {
-        increment: 1,
-      },
-    },
+  // Increment visits asynchronously without blocking SSR response
+  after(async () => {
+    try {
+      await db.funnelPage.update({
+        where: { id: pageData.id },
+        data: { visits: { increment: 1 } },
+      });
+    } catch {
+      // ignore visit counter failures
+    }
   });
 
   return (
-    <EditorProvider
-      subAccountId={domainData.subAccountId}
-      pageDetails={pageData}
-      funnelId={domainData.id}
-    >
-      {pageData.customCss && (
-        <style dangerouslySetInnerHTML={{ __html: pageData.customCss }} />
+    <>
+      {pageData.customHeadScript && (
+        <Script
+          id={`custom-head-script-${pageData.id}`}
+          strategy="afterInteractive"
+        >
+          {pageData.customHeadScript}
+        </Script>
       )}
-      <FunnelEditor funnelPageId={pageData.id} liveMode={true} />
-    </EditorProvider>
+      <LivePageRenderer
+        contentJson={pageData.content}
+        customCss={pageData.customCss}
+      />
+    </>
   );
 };
 

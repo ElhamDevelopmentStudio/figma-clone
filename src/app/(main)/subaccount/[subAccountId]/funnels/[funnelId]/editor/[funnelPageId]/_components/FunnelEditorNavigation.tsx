@@ -30,6 +30,9 @@ import {
 } from "lucide-react";
 import { createFunnelPageSnapshot } from "@/lib/editor-page-actions";
 import EditorPowerModals, { PowerModalTab } from "./EditorPowerModals";
+import EditorSymbolsTokensModal from "./EditorSymbolsTokensModal";
+import EditorAiModal from "./EditorAiModal";
+import { Sparkles, Wand2 } from "lucide-react";
 import {
   DeviceTypes,
   getEffectiveStyles,
@@ -81,6 +84,8 @@ export default function FunnelEditorNavigation({
   const [saving, setSaving] = useState(false);
   const [pageName, setPageName] = useState(funnelPageDetails.name);
   const [powerTab, setPowerTab] = useState<PowerModalTab>(null);
+  const [symbolsOpen, setSymbolsOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -93,6 +98,7 @@ export default function FunnelEditorNavigation({
   const handleSave = useCallback(
     async (silent = false) => {
       setSaving(true);
+      const saveRevision = state.editor.revision;
       const content = JSON.stringify(state.editor.elements);
       try {
         const response = await upsertFunnelPage(
@@ -104,7 +110,7 @@ export default function FunnelEditorNavigation({
           },
           funnelId
         );
-        dispatch({ type: "MARK_SAVED" });
+        dispatch({ type: "MARK_SAVED", payload: { revision: saveRevision } });
         if (!silent) {
           await Promise.allSettled([
             createFunnelPageSnapshot({
@@ -232,6 +238,30 @@ export default function FunnelEditorNavigation({
         return;
       }
 
+      if (meta && !e.altKey && key === "c") {
+        if (
+          state.editor.selectedElement.id &&
+          state.editor.selectedElement.type !== "__body"
+        ) {
+          e.preventDefault();
+          dispatch({
+            type: "COPY_ELEMENT",
+            payload: { element: state.editor.selectedElement },
+          });
+          toast.success("Copied element");
+        }
+        return;
+      }
+
+      if (meta && !e.altKey && key === "v") {
+        if (state.editor.clipboardElement) {
+          e.preventDefault();
+          dispatch({ type: "PASTE_ELEMENT" });
+          toast.success("Pasted element");
+        }
+        return;
+      }
+
       if (meta && key === "z") {
         e.preventDefault();
         if (e.shiftKey) dispatch({ type: "REDO" });
@@ -287,6 +317,7 @@ export default function FunnelEditorNavigation({
     state.editor.selectedElement,
     state.editor.device,
     state.editor.clipboardStyles,
+    state.editor.clipboardElement,
   ]);
 
   if (state.editor.previewMode) {
@@ -516,6 +547,34 @@ export default function FunnelEditorNavigation({
               </TooltipTrigger>
               <TooltipContent side="bottom">Export HTML</TooltipContent>
             </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  data-testid="open-ai-modal"
+                  aria-label="AI Section Generator"
+                  onClick={() => setAiOpen(true)}
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  <Wand2 className="h-3.5 w-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">AI Generator</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  data-testid="open-symbols-modal"
+                  aria-label="Symbols and Design Tokens"
+                  onClick={() => setSymbolsOpen(true)}
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">Symbols &amp; Tokens</TooltipContent>
+            </Tooltip>
           </div>
 
           <Button
@@ -551,6 +610,15 @@ export default function FunnelEditorNavigation({
         subAccountId={subAccountId}
         funnelId={funnelId}
         funnelPageDetails={funnelPageDetails}
+      />
+      <EditorSymbolsTokensModal
+        open={symbolsOpen}
+        onOpenChange={setSymbolsOpen}
+      />
+      <EditorAiModal
+        open={aiOpen}
+        onOpenChange={setAiOpen}
+        subAccountId={subAccountId}
       />
     </TooltipProvider>
   );

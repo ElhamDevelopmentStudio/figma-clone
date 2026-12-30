@@ -19,10 +19,18 @@ import {
 } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import {
-  DragDropContext,
-  DropResult,
-  Droppable,
-} from "react-beautiful-dnd";
+  DndContext,
+  DragEndEvent,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import Link from "next/link";
 import { toast as sonnerToast } from "sonner";
 import FunnelStepCard from "./FunnelStepCard";
@@ -52,47 +60,44 @@ const FunnelSteps = ({ funnel, funnelId, pages, subaccountId }: Props) => {
     }
   }, [pages]);
 
-  const onDragEnd = (dropResult: DropResult) => {
-    const { destination, source } = dropResult;
-    if (
-      !destination ||
-      (destination.droppableId === source.droppableId &&
-        destination.index === source.index)
-    ) {
-      return;
-    }
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
+  );
 
-    const newPageOrder = [...pagesState]
-      .toSpliced(source.index, 1)
-      .toSpliced(destination.index, 0, pagesState[source.index])
-      .map((page, idx) => ({ ...page, order: idx }));
+  const onDragEnd = async (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+
+    const oldIndex = pagesState.findIndex((p) => p.id === active.id);
+    const newIndex = pagesState.findIndex((p) => p.id === over.id);
+    if (oldIndex === -1 || newIndex === -1) return;
+
+    const prevOrder = pagesState;
+    const newPageOrder = arrayMove(pagesState, oldIndex, newIndex).map(
+      (page, idx) => ({ ...page, order: idx })
+    );
 
     setPagesState(newPageOrder);
-    newPageOrder.forEach(async (page, index) => {
-      try {
-        await upsertFunnelPage(
-          subaccountId,
-          {
-            id: page.id,
-            order: index,
-            name: page.name,
-          },
-          funnelId
-        );
-      } catch (error) {
-        console.log(error);
-        toast({
-          variant: "destructive",
-          title: "Failed",
-          description: "Could not save page order",
-        });
-      }
-    });
-
-    toast({
-      title: "Success",
-      description: "Saved step order",
-    });
+    try {
+      await Promise.all(
+        newPageOrder.map((page, index) =>
+          upsertFunnelPage(
+            subaccountId,
+            {
+              id: page.id,
+              order: index,
+              name: page.name,
+            },
+            funnelId
+          )
+        )
+      );
+      sonnerToast.success("Saved step order");
+    } catch (error) {
+      console.error(error);
+      setPagesState(prevOrder);
+      sonnerToast.error("Could not save page order");
+    }
   };
 
   const openCreateModal = () => {
@@ -144,32 +149,28 @@ const FunnelSteps = ({ funnel, funnelId, pages, subaccountId }: Props) => {
           </div>
 
           {pagesState.length > 0 ? (
-            <DragDropContext onDragEnd={onDragEnd}>
-              <Droppable
-                droppableId="funnels"
-                direction="vertical"
-                key="funnels"
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={onDragEnd}
+            >
+              <SortableContext
+                items={pagesState.map((p) => p.id)}
+                strategy={verticalListSortingStrategy}
               >
-                {(provided) => (
-                  <div
-                    {...provided.droppableProps}
-                    ref={provided.innerRef}
-                    className="space-y-2"
-                  >
-                    {pagesState.map((page, idx) => (
-                      <div key={page.id} onClick={() => setClickedPage(page)}>
-                        <FunnelStepCard
-                          funnelPage={page}
-                          index={idx}
-                          activePage={page.id === clickedPage?.id}
-                        />
-                      </div>
-                    ))}
-                    {provided.placeholder}
-                  </div>
-                )}
-              </Droppable>
-            </DragDropContext>
+                <div className="space-y-2">
+                  {pagesState.map((page, idx) => (
+                    <div key={page.id} onClick={() => setClickedPage(page)}>
+                      <FunnelStepCard
+                        funnelPage={page}
+                        index={idx}
+                        activePage={page.id === clickedPage?.id}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </SortableContext>
+            </DndContext>
           ) : (
             <div className="rounded-xl border border-dashed border-border/70 px-4 py-10 text-center space-y-2">
               <p className="text-xs font-medium text-foreground">

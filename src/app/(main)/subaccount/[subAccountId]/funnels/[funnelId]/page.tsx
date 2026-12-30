@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import React from "react";
 import FunnelSettings from "./_components/FunnelSettings";
 import FunnelSteps from "./_components/FunnelSteps";
+import FunnelConversionAnalytics from "./_components/FunnelConversionAnalytics";
 import { constructMetadata } from "@/lib/utils";
 
 type Props = {
@@ -21,7 +22,7 @@ const FunnelIdPage = async (props: Props) => {
   const params = await props.params;
   const funnelPages = await getFunnel(params.funnelId);
 
-  if (!funnelPages)
+  if (!funnelPages || funnelPages.subAccountId !== params.subAccountId)
     return redirect(`/subaccount/${params.subAccountId}/funnels`);
 
   return (
@@ -49,6 +50,9 @@ const FunnelIdPage = async (props: Props) => {
             <TabsTrigger value="steps" className="h-7 px-3 text-xs">
               Steps
             </TabsTrigger>
+            <TabsTrigger value="analytics" className="h-7 px-3 text-xs">
+              Analytics &amp; A/B
+            </TabsTrigger>
             <TabsTrigger value="settings" className="h-7 px-3 text-xs">
               Settings
             </TabsTrigger>
@@ -60,6 +64,9 @@ const FunnelIdPage = async (props: Props) => {
               pages={funnelPages.FunnelPages}
               funnelId={params.funnelId}
             />
+          </TabsContent>
+          <TabsContent value="analytics" className="mt-0">
+            <FunnelConversionAnalytics pages={funnelPages.FunnelPages} />
           </TabsContent>
           <TabsContent value="settings" className="mt-0">
             <FunnelSettings

@@ -34,7 +34,7 @@ const PRESET_VARIANTS: Record<
   },
 };
 
-export default function MotionWrapper({
+const MotionWrapper = React.memo(function MotionWrapper({
   element,
   children,
 }: {
@@ -65,4 +65,6 @@ export default function MotionWrapper({
       {children}
     </motion.div>
   );
-}
+});
+
+export default MotionWrapper;

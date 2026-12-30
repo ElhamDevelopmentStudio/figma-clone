@@ -109,17 +109,22 @@ export type Editor = {
   liveMode: boolean;
   elements: EditorElement[];
   selectedElement: EditorElement;
+  selectedIds: string[];
   device: DeviceTypes;
   previewMode: boolean;
   wireframeMode: boolean;
   zoom: number;
   clipboardStyles: React.CSSProperties | null;
+  clipboardElement: EditorElement | null;
   dirty: boolean;
+  revision: number;
 };
 
 export type HistoryState = {
   currentIndex: number;
   history: Editor[];
+  lastCoalesceKey?: string;
+  lastCoalesceAt?: number;
 };
 
 export type EditorState = {
@@ -257,7 +262,31 @@ export type EditorAction =
       };
     }
   | {
+      type: "COPY_ELEMENT";
+      payload: {
+        element: EditorElement;
+      };
+    }
+  | {
+      type: "PASTE_ELEMENT";
+      payload?: {
+        containerId?: string;
+      };
+    }
+  | {
+      type: "TOGGLE_MULTI_SELECT";
+      payload: {
+        elementId: string;
+      };
+    }
+  | {
+      type: "GROUP_SELECTED";
+    }
+  | {
       type: "MARK_SAVED";
+      payload?: {
+        revision?: number;
+      };
     }
   | { type: "REDO" }
   | { type: "UNDO" }
@@ -293,7 +322,9 @@ const initialEditorState: EditorState["editor"] = {
   wireframeMode: false,
   zoom: 1,
   clipboardStyles: null,
+  clipboardElement: null,
   dirty: false,
+  revision: 0,
   elements: [
     {
       content: [],
@@ -304,6 +335,7 @@ const initialEditorState: EditorState["editor"] = {
     },
   ],
   selectedElement: EMPTY_SELECTION,
+  selectedIds: [],
   funnelPageId: "",
 };
 
@@ -515,22 +547,43 @@ export function findElementPath(
   return [];
 }
 
+const HISTORY_COALESCE_MS = 450;
+
 const pushHistory = (
   state: EditorState,
-  updatedEditor: Editor
+  updatedEditor: Editor,
+  coalesceKey?: string
 ): EditorState => {
-  const nextEditor: Editor = { ...updatedEditor, dirty: true };
+  const now = Date.now();
+  const nextEditor: Editor = {
+    ...updatedEditor,
+    dirty: true,
+    revision: state.editor.revision + 1,
+  };
   const truncated = state.history.history.slice(
     0,
     state.history.currentIndex + 1
   );
-  const nextHistory = [...truncated, nextEditor].slice(-60);
+
+  const canCoalesce =
+    Boolean(coalesceKey) &&
+    state.history.lastCoalesceKey === coalesceKey &&
+    state.history.lastCoalesceAt !== undefined &&
+    now - state.history.lastCoalesceAt < HISTORY_COALESCE_MS &&
+    truncated.length > 1;
+
+  const nextHistory = canCoalesce
+    ? [...truncated.slice(0, -1), nextEditor]
+    : [...truncated, nextEditor].slice(-60);
+
   return {
     ...state,
     editor: nextEditor,
     history: {
       history: nextHistory,
       currentIndex: nextHistory.length - 1,
+      lastCoalesceKey: coalesceKey,
+      lastCoalesceAt: now,
     },
   };
 };
@@ -630,25 +683,48 @@ const containsNodeId = (el: EditorElement, targetId: string): boolean => {
   return false;
 };
 
+const findParentAndIndex = (
+  elements: EditorElement[],
+  nodeId: string
+): { parentId: string; index: number } | null => {
+  for (const el of elements) {
+    if (Array.isArray(el.content)) {
+      const idx = el.content.findIndex((c) => c.id === nodeId);
+      if (idx !== -1) return { parentId: el.id, index: idx };
+      const nested = findParentAndIndex(el.content, nodeId);
+      if (nested) return nested;
+    }
+  }
+  return null;
+};
+
 const updateElement = (
   elements: EditorElement[],
   elementDetails: EditorElement
-): EditorElement[] =>
-  elements.map((element) => {
+): EditorElement[] => {
+  let changed = false;
+  const next = elements.map((element) => {
     if (element.id === elementDetails.id) {
+      changed = true;
       return {
         ...element,
         ...elementDetails,
       };
     }
     if (Array.isArray(element.content)) {
-      return {
-        ...element,
-        content: updateElement(element.content, elementDetails),
-      };
+      const nextChildren = updateElement(element.content, elementDetails);
+      if (nextChildren !== element.content) {
+        changed = true;
+        return {
+          ...element,
+          content: nextChildren,
+        };
+      }
     }
     return element;
   });
+  return changed ? next : elements;
+};
 
 const deleteElement = (
   elements: EditorElement[],
@@ -815,16 +891,25 @@ const editorReducer = (
       const { nodeId, targetContainerId, targetIndex } = action.payload;
       if (nodeId === "__body" || nodeId === targetContainerId) return state;
 
+      const sourceLoc = findParentAndIndex(state.editor.elements, nodeId);
       const { tree, extracted } = extractNode(state.editor.elements, nodeId);
       if (!extracted) return state;
 
       // Prevent dropping a parent into its own descendant
       if (containsNodeId(extracted, targetContainerId)) return state;
 
+      // Adjust targetIndex when moving downward within the same container
+      const adjustedIndex =
+        sourceLoc &&
+        sourceLoc.parentId === targetContainerId &&
+        sourceLoc.index < targetIndex
+          ? targetIndex - 1
+          : targetIndex;
+
       const updatedElements = insertElementAt(
         tree,
         targetContainerId,
-        targetIndex,
+        adjustedIndex,
         extracted
       );
 
@@ -856,13 +941,17 @@ const editorReducer = (
       const isSelected =
         state.editor.selectedElement.id === action.payload.elementDetails.id;
 
-      return pushHistory(state, {
-        ...state.editor,
-        elements: updatedElements,
-        selectedElement: isSelected
-          ? action.payload.elementDetails
-          : state.editor.selectedElement,
-      });
+      return pushHistory(
+        state,
+        {
+          ...state.editor,
+          elements: updatedElements,
+          selectedElement: isSelected
+            ? action.payload.elementDetails
+            : state.editor.selectedElement,
+        },
+        `update:${action.payload.elementDetails.id}`
+      );
     }
 
     case "DELETE_ELEMENT": {
@@ -994,7 +1083,94 @@ const editorReducer = (
       });
     }
 
+    case "COPY_ELEMENT": {
+      if (action.payload.element.type === "__body") return state;
+      return {
+        ...state,
+        editor: {
+          ...state.editor,
+          clipboardElement: action.payload.element,
+        },
+      };
+    }
+
+    case "PASTE_ELEMENT": {
+      const clip = state.editor.clipboardElement;
+      if (!clip) return state;
+      const cloned = cloneWithFreshIds(clip);
+      const targetId =
+        action.payload?.containerId ||
+        (Array.isArray(state.editor.selectedElement.content) &&
+        state.editor.selectedElement.id
+          ? state.editor.selectedElement.id
+          : "__body");
+      const updatedElements = addElement(state.editor.elements, targetId, cloned);
+      return pushHistory(state, {
+        ...state.editor,
+        elements: updatedElements,
+        selectedElement: cloned,
+      });
+    }
+
+    case "TOGGLE_MULTI_SELECT": {
+      const id = action.payload.elementId;
+      if (!id || id === "__body") return state;
+      const exists = state.editor.selectedIds.includes(id);
+      const nextIds = exists
+        ? state.editor.selectedIds.filter((x) => x !== id)
+        : [...state.editor.selectedIds, id];
+      return {
+        ...state,
+        editor: {
+          ...state.editor,
+          selectedIds: nextIds,
+        },
+      };
+    }
+
+    case "GROUP_SELECTED": {
+      const ids = state.editor.selectedIds.filter((id) => id && id !== "__body");
+      if (ids.length < 2) return state;
+      const firstLoc = findParentAndIndex(state.editor.elements, ids[0]);
+      if (!firstLoc) return state;
+      let tree = state.editor.elements;
+      const collected: EditorElement[] = [];
+      for (const id of ids) {
+        const res = extractNode(tree, id);
+        if (res.extracted) {
+          tree = res.tree;
+          collected.push(res.extracted);
+        }
+      }
+      if (collected.length < 2) return state;
+      const groupContainer: EditorElement = {
+        id: v4(),
+        name: "Group",
+        type: "container",
+        styles: { display: "flex", flexDirection: "column", gap: "12px", width: "100%" },
+        content: collected,
+      };
+      const updatedElements = insertElementAt(
+        tree,
+        firstLoc.parentId,
+        firstLoc.index,
+        groupContainer
+      );
+      return pushHistory(state, {
+        ...state.editor,
+        elements: updatedElements,
+        selectedElement: groupContainer,
+        selectedIds: [],
+      });
+    }
+
     case "MARK_SAVED": {
+      if (
+        action.payload?.revision !== undefined &&
+        action.payload.revision !== state.editor.revision
+      ) {
+        return state;
+      }
       return {
         ...state,
         editor: {
@@ -1017,12 +1193,20 @@ const editorReducer = (
     case "REDO": {
       if (state.history.currentIndex < state.history.history.length - 1) {
         const nextIndex = state.history.currentIndex + 1;
+        const snap = state.history.history[nextIndex];
         return {
           ...state,
-          editor: { ...state.history.history[nextIndex] },
+          editor: {
+            ...state.editor,
+            elements: snap.elements,
+            selectedElement: snap.selectedElement,
+            dirty: true,
+            revision: state.editor.revision + 1,
+          },
           history: {
             ...state.history,
             currentIndex: nextIndex,
+            lastCoalesceKey: undefined,
           },
         };
       }
@@ -1032,12 +1216,20 @@ const editorReducer = (
     case "UNDO": {
       if (state.history.currentIndex > 0) {
         const prevIndex = state.history.currentIndex - 1;
+        const snap = state.history.history[prevIndex];
         return {
           ...state,
-          editor: { ...state.history.history[prevIndex] },
+          editor: {
+            ...state.editor,
+            elements: snap.elements,
+            selectedElement: snap.selectedElement,
+            dirty: true,
+            revision: state.editor.revision + 1,
+          },
           history: {
             ...state.history,
             currentIndex: prevIndex,
+            lastCoalesceKey: undefined,
           },
         };
       }
@@ -1147,16 +1339,19 @@ const EditorProvider: React.FC<EditorProps> = ({
     }
   );
 
+  const contextValue = React.useMemo(
+    () => ({
+      state,
+      dispatch,
+      subAccountId,
+      funnelId,
+      pageDetails,
+    }),
+    [state, dispatch, subAccountId, funnelId, pageDetails]
+  );
+
   return (
-    <EditorContext.Provider
-      value={{
-        state,
-        dispatch,
-        subAccountId,
-        funnelId,
-        pageDetails,
-      }}
-    >
+    <EditorContext.Provider value={contextValue}>
       {children}
     </EditorContext.Provider>
   );

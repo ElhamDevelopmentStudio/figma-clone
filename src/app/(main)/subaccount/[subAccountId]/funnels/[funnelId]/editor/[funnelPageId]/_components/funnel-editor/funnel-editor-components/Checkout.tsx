@@ -6,7 +6,11 @@ import { toast } from "@/components/ui/use-toast";
 import { getFunnel, getSubaccountDetails } from "@/lib/queries";
 import { getConnectAccountProducts } from "@/lib/stripe/stripe-actions";
 import { getStripe } from "@/lib/stripe/stripe-client";
-import { EditorElement, useEditor } from "@/providers/editor/editor-provider";
+import {
+  EditorElement,
+  getEffectiveStyles,
+  useEditor,
+} from "@/providers/editor/editor-provider";
 import {
   EmbeddedCheckout,
   EmbeddedCheckoutProvider,
@@ -23,6 +27,7 @@ import {
 } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
 import ElementToolbar from "./ElementToolbar";
+import ElementContextMenu from "./ElementContextMenu";
 
 type Props = {
   element: EditorElement;
@@ -275,16 +280,38 @@ const Checkout = ({ element }: Props) => {
     });
   };
 
+  if (!isEdit && element.hidden) return null;
+
+  const effectiveStyles = isEdit
+    ? getEffectiveStyles(element, state.editor.device)
+    : element.styles;
+  const isHiddenOnCurrentDevice = Boolean(
+    element.hidden || element.hiddenOn?.includes(state.editor.device)
+  );
+
   return (
-    <div
-      style={element.styles}
-      onClick={handleClick}
-      className={cn(
-        "relative w-full transition-all duration-150",
-        isEdit && "cursor-pointer rounded-xl hover:ring-1 hover:ring-primary/45",
-        isSelected && "ring-2 ring-primary"
-      )}
-    >
+    <ElementContextMenu element={element}>
+      <div
+        data-el={element.id}
+        style={effectiveStyles}
+        draggable={isEdit && !element.locked}
+        onDragStart={(e) => {
+          if (!isEdit || element.locked) return;
+          e.stopPropagation();
+          e.dataTransfer.setData("moveNodeId", element.id);
+          e.dataTransfer.effectAllowed = "move";
+        }}
+        onClick={handleClick}
+        className={cn(
+          "relative w-full transition-all duration-150",
+          isEdit && "cursor-pointer rounded-xl hover:ring-1 hover:ring-primary/45",
+          isEdit &&
+            state.editor.wireframeMode &&
+            "outline outline-1 outline-dashed outline-sky-500/40",
+          isSelected && "ring-2 ring-primary",
+          isEdit && isHiddenOnCurrentDevice && "opacity-35"
+        )}
+      >
       <ElementToolbar element={element} />
 
       {/* EDIT MODE: Static preview showing real configured products without mounting live Stripe iframe */}
@@ -557,7 +584,8 @@ const Checkout = ({ element }: Props) => {
           )}
         </div>
       )}
-    </div>
+      </div>
+    </ElementContextMenu>
   );
 };
 

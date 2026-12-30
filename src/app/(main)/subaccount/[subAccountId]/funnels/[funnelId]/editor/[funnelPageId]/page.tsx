@@ -7,6 +7,7 @@ import StudioLeftPanel from "./_components/StudioLeftPanel";
 import StudioInspector from "./_components/StudioInspector";
 import EditorBreadcrumbBar from "./_components/EditorBreadcrumbBar";
 import FunnelEditor from "./_components/funnel-editor";
+import EditorResponsiveDrawers from "./_components/EditorResponsiveDrawers";
 
 type Props = {
   params: Promise<{
@@ -20,10 +21,17 @@ const EditorPage = async (props: Props) => {
   const params = await props.params;
   const [funnelPageDetails, funnelPages] = await Promise.all([
     db.funnelPage.findFirst({
-      where: { id: params.funnelPageId },
+      where: {
+        id: params.funnelPageId,
+        funnelId: params.funnelId,
+        Funnel: { subAccountId: params.subAccountId },
+      },
     }),
     db.funnelPage.findMany({
-      where: { funnelId: params.funnelId },
+      where: {
+        funnelId: params.funnelId,
+        Funnel: { subAccountId: params.subAccountId },
+      },
       orderBy: { order: "asc" },
       select: { id: true, name: true, pathName: true, order: true },
     }),
@@ -59,6 +67,10 @@ const EditorPage = async (props: Props) => {
           </div>
           <StudioInspector funnelPages={funnelPages} />
         </div>
+        <EditorResponsiveDrawers
+          subAccountId={params.subAccountId}
+          funnelPages={funnelPages}
+        />
       </EditorProvider>
     </div>
   );

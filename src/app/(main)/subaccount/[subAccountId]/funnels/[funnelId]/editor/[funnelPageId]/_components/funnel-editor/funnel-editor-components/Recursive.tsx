@@ -25,7 +25,7 @@ type Props = {
   element: EditorElement;
 };
 
-const Recursive = ({ element }: Props) => {
+const Recursive = React.memo(({ element }: Props) => {
   const renderNode = () => {
     switch (element.type) {
       case "text":
@@ -76,6 +76,8 @@ const Recursive = ({ element }: Props) => {
   }
 
   return <MotionWrapper element={element}>{renderNode()}</MotionWrapper>;
-};
+});
+
+Recursive.displayName = "Recursive";
 
 export default Recursive;

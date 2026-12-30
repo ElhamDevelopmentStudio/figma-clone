@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { LayoutTemplate, Plus } from "lucide-react";
 import React, { useEffect, useMemo } from "react";
 import Recursive from "./funnel-editor-components/Recursive";
+import { ElementContextModalHost } from "./funnel-editor-components/ElementContextMenu";
 
 type Props = { funnelPageId: string; liveMode?: boolean };
 
@@ -24,7 +25,7 @@ const FunnelEditor = ({ funnelPageId, liveMode }: Props) => {
   }, [liveMode, dispatch]);
 
   useEffect(() => {
-    if (pageDetails?.id === funnelPageId && !liveMode) return;
+    if (pageDetails?.id === funnelPageId) return;
     const fetchData = async () => {
       const response = await getFunnelPageDetails(funnelPageId);
       if (!response) return;
@@ -142,6 +143,7 @@ const FunnelEditor = ({ funnelPageId, liveMode }: Props) => {
             <Recursive key={childElement.id} element={childElement} />
           ))}
       </div>
+      {!isLiveOrPreview && <ElementContextModalHost />}
     </div>
   );
 };

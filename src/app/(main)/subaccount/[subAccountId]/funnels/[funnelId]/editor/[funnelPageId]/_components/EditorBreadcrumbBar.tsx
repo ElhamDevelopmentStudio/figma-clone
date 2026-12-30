@@ -63,9 +63,25 @@ export default function EditorBreadcrumbBar() {
         )}
       </div>
 
-      <span className="hidden sm:inline shrink-0 font-mono text-[10px] text-muted-foreground">
-        {state.editor.device} · {Math.round(state.editor.zoom * 100)}%
-      </span>
+      <div className="flex shrink-0 items-center gap-2">
+        {state.editor.selectedIds.length >= 2 && (
+          <div className="flex items-center gap-1.5 rounded border border-primary/40 bg-primary/10 px-2 py-0.5 text-[10px]">
+            <span className="font-mono font-medium text-primary">
+              {state.editor.selectedIds.length} selected
+            </span>
+            <button
+              type="button"
+              onClick={() => dispatch({ type: "GROUP_SELECTED" })}
+              className="rounded bg-primary px-1.5 py-0.5 font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              Group
+            </button>
+          </div>
+        )}
+        <span className="hidden sm:inline shrink-0 font-mono text-[10px] text-muted-foreground">
+          {state.editor.device} · {Math.round(state.editor.zoom * 100)}%
+        </span>
+      </div>
     </div>
   );
 }

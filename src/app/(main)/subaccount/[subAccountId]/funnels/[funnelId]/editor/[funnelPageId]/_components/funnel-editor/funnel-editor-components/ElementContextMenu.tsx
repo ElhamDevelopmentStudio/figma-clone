@@ -401,153 +401,35 @@ export function InlineButtonContextMenu({
   );
 }
 
+type QuickModalRequest = {
+  element: EditorElement;
+  mode: Exclude<QuickModalMode, null>;
+};
+
+const quickModalListeners = new Set<(req: QuickModalRequest) => void>();
+
+export function openElementQuickModal(
+  element: EditorElement,
+  mode: Exclude<QuickModalMode, null>
+) {
+  quickModalListeners.forEach((fn) => fn({ element, mode }));
+}
+
 export default function ElementContextMenu({ element, children }: Props) {
-  const { state, dispatch, subAccountId, funnelId } = useEditor();
+  const { state, dispatch } = useEditor();
   const isEdit = !state.editor.liveMode && !state.editor.previewMode;
-  const [modal, setModal] = useState<QuickModalMode>(null);
-
-  // Shared draft state for quick-edit dialogs
-  const contentObj = !Array.isArray(element.content) ? element.content : {};
-
-  // Button trigger state
-  const [btnLabel, setBtnLabel] = useState("");
-  const [triggerAction, setTriggerAction] = useState<
-    "link" | "scroll" | "automation"
-  >("link");
-  const [btnHref, setBtnHref] = useState("");
-  const [automationId, setAutomationId] = useState("");
-  const [triggerToast, setTriggerToast] = useState("");
-  const [automations, setAutomations] = useState<AutomationSummary[]>([]);
-  const [funnelPages, setFunnelPages] = useState<FunnelPageItem[]>([]);
-  const [loadingTriggerData, setLoadingTriggerData] = useState(false);
-
-  // Image picker state
-  const [imageUrl, setImageUrl] = useState("");
-  const [imageAlt, setImageAlt] = useState("");
-  const [mediaFiles, setMediaFiles] = useState<MediaFile[]>([]);
-  const [loadingMedia, setLoadingMedia] = useState(false);
-
-  // Text edit state
-  const [textDraft, setTextDraft] = useState("");
-
-  // Video / embed URL state
-  const [mediaUrlDraft, setMediaUrlDraft] = useState("");
-
-  // Form config state
-  const [formTitle, setFormTitle] = useState("");
-  const [formButton, setFormButton] = useState("");
-  const [showPhone, setShowPhone] = useState(false);
-  const [showCompany, setShowCompany] = useState(false);
-  const [showMessage, setShowMessage] = useState(false);
-
-  // Interactive section heading state
-  const [sectionHeading, setSectionHeading] = useState("");
-  const [sectionSubheading, setSectionSubheading] = useState("");
-
-  // Load dynamic workspace data when specific modals open
-  useEffect(() => {
-    if (modal === "image-picker" && subAccountId) {
-      setLoadingMedia(true);
-      getMedia(subAccountId)
-        .then((res) => {
-          setMediaFiles(
-            (res?.Media || []).map((m) => ({
-              id: m.id,
-              name: m.name,
-              link: m.link,
-            }))
-          );
-        })
-        .catch(() => {})
-        .finally(() => setLoadingMedia(false));
-    }
-
-    if (modal === "button-trigger") {
-      setLoadingTriggerData(true);
-      Promise.all([
-        subAccountId ? getSubaccountAutomations(subAccountId) : Promise.resolve([]),
-        funnelId ? getFunnel(funnelId) : Promise.resolve(null),
-      ])
-        .then(([autos, funnel]) => {
-          setAutomations(
-            (autos || []).map((a) => ({
-              id: a.id,
-              name: a.name,
-              triggerType: a.triggerType,
-              published: a.published,
-            }))
-          );
-          setFunnelPages(
-            (funnel?.FunnelPages || []).map((p) => ({
-              id: p.id,
-              name: p.name,
-              pathName: p.pathName,
-            }))
-          );
-        })
-        .catch(() => {})
-        .finally(() => setLoadingTriggerData(false));
-    }
-  }, [modal, subAccountId, funnelId]);
 
   if (!isEdit || element.type === "__body") {
     return <>{children}</>;
   }
 
-  const updateContent = (patch: Record<string, unknown>) => {
-    if (Array.isArray(element.content)) return;
-    dispatch({
-      type: "UPDATE_ELEMENT",
-      payload: {
-        elementDetails: {
-          ...element,
-          content: {
-            ...element.content,
-            ...patch,
-          },
-        },
-      },
-    });
-  };
-
   const openModal = (mode: QuickModalMode) => {
-    // Select the element so the Inspector stays in sync too
+    if (!mode) return;
     dispatch({
       type: "CHANGE_CLICKED_ELEMENT",
       payload: { elementDetails: element },
     });
-
-    if (mode === "button-trigger") {
-      setBtnLabel(contentObj.innerText || element.name || "Button");
-      setTriggerAction(contentObj.triggerAction || "link");
-      setBtnHref(contentObj.href || "#");
-      setAutomationId(contentObj.automationId || "");
-      setTriggerToast(contentObj.triggerToast || "Workflow triggered!");
-    } else if (mode === "image-picker") {
-      setImageUrl(contentObj.src || "");
-      setImageAlt(contentObj.alt || "");
-    } else if (mode === "text-edit") {
-      setTextDraft(contentObj.innerText || "");
-    } else if (mode === "media-url") {
-      setMediaUrlDraft(
-        element.type === "embed" ? contentObj.embedUrl || "" : contentObj.src || ""
-      );
-    } else if (mode === "form-config") {
-      setFormTitle(contentObj.formTitle || "Get in touch");
-      setFormButton(contentObj.formButton || "Submit");
-      setShowPhone(Boolean(contentObj.showPhone));
-      setShowCompany(Boolean(contentObj.showCompany));
-      setShowMessage(Boolean(contentObj.showMessage));
-    } else if (mode === "section-content") {
-      setSectionHeading(
-        element.type === "navbar"
-          ? contentObj.brandName || "Brand"
-          : contentObj.heading || ""
-      );
-      setSectionSubheading(contentObj.subheading || "");
-    }
-
-    setModal(mode);
+    openElementQuickModal(element, mode);
   };
 
   const applyTextPreset = (
@@ -1006,7 +888,164 @@ export default function ElementContextMenu({ element, children }: Props) {
           </ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>
+    </>
+  );
+}
 
+/**
+ * Single studio-level modal host for all ElementContextMenu dialogs.
+ * Mounted once in FunnelEditor so canvas nodes mount zero hidden Dialog trees.
+ */
+export function ElementContextModalHost() {
+  const { dispatch, subAccountId, funnelId } = useEditor();
+  const [active, setActive] = useState<QuickModalRequest | null>(null);
+  const modal = active?.mode ?? null;
+  const element = active?.element ?? null;
+  const setModal = (next: QuickModalMode) => {
+    if (!next) setActive(null);
+  };
+
+  // Button trigger state
+  const [btnLabel, setBtnLabel] = useState("");
+  const [triggerAction, setTriggerAction] = useState<
+    "link" | "scroll" | "automation"
+  >("link");
+  const [btnHref, setBtnHref] = useState("");
+  const [automationId, setAutomationId] = useState("");
+  const [triggerToast, setTriggerToast] = useState("");
+  const [automations, setAutomations] = useState<AutomationSummary[]>([]);
+  const [funnelPages, setFunnelPages] = useState<FunnelPageItem[]>([]);
+  const [loadingTriggerData, setLoadingTriggerData] = useState(false);
+
+  // Image picker state
+  const [imageUrl, setImageUrl] = useState("");
+  const [imageAlt, setImageAlt] = useState("");
+  const [mediaFiles, setMediaFiles] = useState<MediaFile[]>([]);
+  const [loadingMedia, setLoadingMedia] = useState(false);
+
+  // Text edit state
+  const [textDraft, setTextDraft] = useState("");
+
+  // Video / embed URL state
+  const [mediaUrlDraft, setMediaUrlDraft] = useState("");
+
+  // Form config state
+  const [formTitle, setFormTitle] = useState("");
+  const [formButton, setFormButton] = useState("");
+  const [showPhone, setShowPhone] = useState(false);
+  const [showCompany, setShowCompany] = useState(false);
+  const [showMessage, setShowMessage] = useState(false);
+
+  // Interactive section heading state
+  const [sectionHeading, setSectionHeading] = useState("");
+  const [sectionSubheading, setSectionSubheading] = useState("");
+
+  useEffect(() => {
+    const handler = (req: QuickModalRequest) => {
+      const el = req.element;
+      const contentObj = !Array.isArray(el.content) ? el.content : {};
+      if (req.mode === "button-trigger") {
+        setBtnLabel(contentObj.innerText || el.name || "Button");
+        setTriggerAction(contentObj.triggerAction || "link");
+        setBtnHref(contentObj.href || "#");
+        setAutomationId(contentObj.automationId || "");
+        setTriggerToast(contentObj.triggerToast || "Workflow triggered!");
+      } else if (req.mode === "image-picker") {
+        setImageUrl(contentObj.src || "");
+        setImageAlt(contentObj.alt || "");
+      } else if (req.mode === "text-edit") {
+        setTextDraft(contentObj.innerText || "");
+      } else if (req.mode === "media-url") {
+        setMediaUrlDraft(
+          el.type === "embed" ? contentObj.embedUrl || "" : contentObj.src || ""
+        );
+      } else if (req.mode === "form-config") {
+        setFormTitle(contentObj.formTitle || "Get in touch");
+        setFormButton(contentObj.formButton || "Submit");
+        setShowPhone(Boolean(contentObj.showPhone));
+        setShowCompany(Boolean(contentObj.showCompany));
+        setShowMessage(Boolean(contentObj.showMessage));
+      } else if (req.mode === "section-content") {
+        setSectionHeading(
+          el.type === "navbar"
+            ? contentObj.brandName || "Brand"
+            : contentObj.heading || ""
+        );
+        setSectionSubheading(contentObj.subheading || "");
+      }
+      setActive(req);
+    };
+    quickModalListeners.add(handler);
+    return () => {
+      quickModalListeners.delete(handler);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (modal === "image-picker" && subAccountId) {
+      setLoadingMedia(true);
+      getMedia(subAccountId)
+        .then((res) => {
+          setMediaFiles(
+            (res?.Media || []).map((m) => ({
+              id: m.id,
+              name: m.name,
+              link: m.link,
+            }))
+          );
+        })
+        .catch(() => {})
+        .finally(() => setLoadingMedia(false));
+    }
+
+    if (modal === "button-trigger") {
+      setLoadingTriggerData(true);
+      Promise.all([
+        subAccountId ? getSubaccountAutomations(subAccountId) : Promise.resolve([]),
+        funnelId ? getFunnel(funnelId) : Promise.resolve(null),
+      ])
+        .then(([autos, funnel]) => {
+          setAutomations(
+            (autos || []).map((a) => ({
+              id: a.id,
+              name: a.name,
+              triggerType: a.triggerType,
+              published: a.published,
+            }))
+          );
+          setFunnelPages(
+            (funnel?.FunnelPages || []).map((p) => ({
+              id: p.id,
+              name: p.name,
+              pathName: p.pathName,
+            }))
+          );
+        })
+        .catch(() => {})
+        .finally(() => setLoadingTriggerData(false));
+    }
+  }, [modal, subAccountId, funnelId]);
+
+  if (!element || !modal) return null;
+
+  const updateContent = (patch: Record<string, unknown>) => {
+    if (Array.isArray(element.content)) return;
+    dispatch({
+      type: "UPDATE_ELEMENT",
+      payload: {
+        elementDetails: {
+          ...element,
+          content: {
+            ...element.content,
+            ...patch,
+          },
+        },
+      },
+    });
+  };
+
+  return (
+    <>
       {/* 1. BUTTON ACTION & TRIGGER MODAL */}
       <Dialog
         open={modal === "button-trigger"}

@@ -53,6 +53,7 @@ type TabId = "blocks" | "elements" | "layers" | "media";
 
 type Props = {
   subAccountId: string;
+  className?: string;
 };
 
 const ELEMENTS_LIST: {
@@ -84,7 +85,7 @@ const ELEMENTS_LIST: {
   { id: "3Col", label: "3 Columns", group: "Layout", icon: Columns3 },
 ];
 
-export default function StudioLeftPanel({ subAccountId }: Props) {
+export default function StudioLeftPanel({ subAccountId, className }: Props) {
   const { state, dispatch } = useEditor();
   const [tab, setTab] = useState<TabId>("blocks");
   const [previewBlockId, setPreviewBlockId] = useState<PrebuiltBlockId | null>(
@@ -151,7 +152,12 @@ export default function StudioLeftPanel({ subAccountId }: Props) {
   };
 
   return (
-    <aside className="hidden md:flex w-[272px] shrink-0 flex-col border-r border-border/80 bg-background select-none">
+    <aside
+      className={cn(
+        "hidden md:flex w-[272px] shrink-0 flex-col border-r border-border/80 bg-background select-none",
+        className
+      )}
+    >
       {/* Segmented Tabs */}
       <div className="border-b border-border/70 p-2">
         <div className="grid grid-cols-4 rounded-lg border border-border/80 bg-card p-0.5">
@@ -413,6 +419,34 @@ function LayerNode({
     <div>
       {matchesQuery && (
         <div
+          draggable={element.type !== "__body" && !element.locked}
+          onDragStart={(e) => {
+            if (element.type === "__body" || element.locked) return;
+            e.stopPropagation();
+            e.dataTransfer.setData("moveNodeId", element.id);
+            e.dataTransfer.effectAllowed = "move";
+          }}
+          onDragOver={(e) => {
+            if (Array.isArray(element.content)) {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+          }}
+          onDrop={(e) => {
+            const movedId = e.dataTransfer.getData("moveNodeId");
+            if (!movedId || movedId === element.id) return;
+            if (!Array.isArray(element.content)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            dispatch({
+              type: "MOVE_NODE",
+              payload: {
+                nodeId: movedId,
+                targetContainerId: element.id,
+                targetIndex: element.content.length,
+              },
+            });
+          }}
           onClick={() =>
             dispatch({
               type: "CHANGE_CLICKED_ELEMENT",

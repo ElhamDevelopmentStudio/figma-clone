@@ -1,6 +1,7 @@
 "use server";
 
 import { db } from "@/lib/db";
+import { requireFunnelPageAccess } from "@/lib/auth-guards";
 import { revalidatePath } from "next/cache";
 
 export async function updateFunnelPageSettings({
@@ -22,6 +23,7 @@ export async function updateFunnelPageSettings({
   customCss?: string;
   customHeadScript?: string;
 }) {
+  await requireFunnelPageAccess(pageId);
   const updated = await db.funnelPage.update({
     where: { id: pageId },
     data: {
@@ -54,6 +56,7 @@ export async function createFunnelPageSnapshot({
   content: string;
   label?: string;
 }) {
+  await requireFunnelPageAccess(pageId);
   const created = await db.funnelPageVersion.create({
     data: {
       funnelPageId: pageId,
@@ -83,6 +86,7 @@ export async function createFunnelPageSnapshot({
 }
 
 export async function getFunnelPageSnapshots(pageId: string) {
+  await requireFunnelPageAccess(pageId);
   const rows = await db.funnelPageVersion.findMany({
     where: { funnelPageId: pageId },
     orderBy: { createdAt: "desc" },
@@ -114,6 +118,7 @@ export async function restoreFunnelPageSnapshot({
   subAccountId: string;
   funnelId: string;
 }) {
+  await requireFunnelPageAccess(pageId);
   const snap = await db.funnelPageVersion.findUnique({
     where: { id: snapshotId },
   });
