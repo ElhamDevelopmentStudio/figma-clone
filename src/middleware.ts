@@ -4,6 +4,10 @@ import { NextResponse } from "next/server";
 const isPublicRoute = createRouteMatcher([
   "/",
   "/site(.*)",
+  "/offline",
+  "/manifest.webmanifest",
+  "/sw.js",
+  "/icons/(.*)",
   "/api/uploadthing(.*)",
   "/api/stripe/webhook(.*)",
   "/api/automations/webhook(.*)",

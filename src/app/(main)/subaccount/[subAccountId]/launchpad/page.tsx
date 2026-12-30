@@ -1,6 +1,6 @@
 import BlurPage from "@/components/global/BlurPage";
 import { PageContainer, PageHeader } from "@/components/global/PageHeader";
-import { Button } from "@/components/ui/button";
+import { PWAInstallButton } from "@/components/global/PWAProvider";
 import { Progress } from "@/components/ui/progress";
 import { db } from "@/lib/db";
 import { stripe } from "@/lib/stripe";
@@ -106,21 +106,15 @@ const LaunchPad = async (props: Props) => {
               </div>
               <div className="space-y-0.5">
                 <p className="text-sm font-medium text-foreground">
-                  Save shortcut to your mobile device
+                  Install Projex on desktop or mobile
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Pin this workspace to your home screen for quick mobile
+                  Pin this workspace to your dock or home screen for standalone
                   access.
                 </p>
               </div>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 w-fit shrink-0 text-xs border-border/70"
-            >
-              Start
-            </Button>
+            <PWAInstallButton />
           </div>
 
           <div className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center">

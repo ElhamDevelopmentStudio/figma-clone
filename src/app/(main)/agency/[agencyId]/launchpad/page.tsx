@@ -1,5 +1,5 @@
 import { PageContainer, PageHeader } from "@/components/global/PageHeader";
-import { Button } from "@/components/ui/button";
+import { PWAInstallButton } from "@/components/global/PWAProvider";
 import { Progress } from "@/components/ui/progress";
 import { db } from "@/lib/db";
 import { stripe } from "@/lib/stripe";
@@ -107,21 +107,15 @@ const LaunchPad = async (props: Props) => {
             </div>
             <div className="space-y-0.5">
               <p className="text-sm font-medium text-foreground">
-                Save shortcut to your mobile device
+                Install Projex on desktop or mobile
               </p>
               <p className="text-xs text-muted-foreground">
-                Add Projex to your home screen for quick access on iOS or
-                Android.
+                Add Projex to your dock or home screen for instant standalone
+                access.
               </p>
             </div>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 w-fit shrink-0 text-xs border-border/70"
-          >
-            Start
-          </Button>
+          <PWAInstallButton />
         </div>
 
         {/* Step 2: Stripe Connect */}
