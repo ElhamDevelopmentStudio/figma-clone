@@ -7,7 +7,6 @@ import {
   getEffectiveStyles,
   useEditor,
 } from "@/providers/editor/editor-provider";
-import { formatTextOnKeyboard } from "@/lib/editor/utils";
 import { cn } from "@/lib/utils";
 import ElementToolbar from "./ElementToolbar";
 import ElementContextMenu from "./ElementContextMenu";
@@ -75,7 +74,6 @@ const LinkComponent: React.FC<EditorLinkProps> = ({ element }) => {
             contentEditable={!element.locked}
             suppressContentEditableWarning
             className="outline-none"
-            onKeyDown={(e) => formatTextOnKeyboard(e, editor, dispatch)}
             onBlur={(e) => {
               const spanElement = e.target as HTMLSpanElement;
               dispatch({

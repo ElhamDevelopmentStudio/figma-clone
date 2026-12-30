@@ -222,7 +222,17 @@ export type EditorBtns =
   | "__body"
   | "image"
   | null
-  | "3Col";
+  | "3Col"
+  | "navbar"
+  | "pricing"
+  | "faq"
+  | "testimonials"
+  | "stats"
+  | "countdown"
+  | "tabs"
+  | "embed"
+  | "divider"
+  | "icon";
 
 export const defaultStyles: React.CSSProperties = {
   backgroundPosition: "center",

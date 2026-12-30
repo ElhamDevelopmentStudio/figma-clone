@@ -53,7 +53,7 @@ const EditorPage = async (props: Props) => {
           <div className="flex-1 min-w-0 overflow-y-auto bg-muted/30 obsidian-grid p-4 sm:p-6 flex justify-center">
             <FunnelEditor funnelPageId={params.funnelPageId} />
           </div>
-          <StudioInspector />
+          <StudioInspector funnelPages={funnelPages} />
         </div>
       </EditorProvider>
     </div>

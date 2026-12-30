@@ -6,6 +6,20 @@ import { v4 } from "uuid";
 
 export type DeviceTypes = "Desktop" | "Mobile" | "Tablet";
 
+export type AnimationPreset =
+  | "none"
+  | "fade-up"
+  | "fade-in"
+  | "slide-left"
+  | "slide-right"
+  | "zoom-in";
+
+export type ElementAnimation = {
+  preset: AnimationPreset;
+  duration?: number;
+  delay?: number;
+};
+
 export type EditorElement = {
   id: string;
   styles: React.CSSProperties;
@@ -15,6 +29,7 @@ export type EditorElement = {
   hiddenOn?: DeviceTypes[];
   locked?: boolean;
   hidden?: boolean;
+  animation?: ElementAnimation;
   name: string;
   type: EditorBtns;
   content:
@@ -27,7 +42,38 @@ export type EditorElement = {
         formTitle?: string;
         formDescription?: string;
         formButton?: string;
+        showPhone?: boolean;
+        showCompany?: boolean;
+        showMessage?: boolean;
+        successMessage?: string;
         alt?: string;
+        // Interactive blocks
+        brandName?: string;
+        ctaLabel?: string;
+        ctaHref?: string;
+        navLinks?: { label: string; href: string }[];
+        heading?: string;
+        subheading?: string;
+        targetDate?: string;
+        embedUrl?: string;
+        iconName?: string;
+        iconSize?: number;
+        items?: {
+          title: string;
+          body: string;
+          meta?: string;
+          value?: string;
+        }[];
+        tiers?: {
+          name: string;
+          monthlyPrice: string;
+          yearlyPrice: string;
+          description: string;
+          features: string[];
+          ctaLabel: string;
+          ctaHref: string;
+          featured?: boolean;
+        }[];
       };
 };
 
@@ -66,6 +112,16 @@ export type EditorBtns =
   | "__body"
   | "image"
   | "3Col"
+  | "navbar"
+  | "pricing"
+  | "faq"
+  | "testimonials"
+  | "stats"
+  | "countdown"
+  | "tabs"
+  | "embed"
+  | "divider"
+  | "icon"
   | null;
 
 export type EditorAction =

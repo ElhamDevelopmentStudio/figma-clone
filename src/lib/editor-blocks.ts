@@ -3,7 +3,15 @@ import { EditorBtns, EditorElement } from "@/providers/editor/editor-provider";
 
 export type PrebuiltBlockId =
   | "hero"
+  | "navbar"
   | "features"
+  | "pricing"
+  | "faq"
+  | "testimonials"
+  | "stats"
+  | "countdown"
+  | "tabs"
+  | "embed"
   | "split"
   | "lead-capture"
   | "checkout"
@@ -13,7 +21,7 @@ export type PrebuiltBlockId =
 export type PrebuiltBlockMeta = {
   id: PrebuiltBlockId;
   name: string;
-  category: "Sections" | "Conversion";
+  category: "Sections" | "Interactive" | "Conversion";
   description: string;
   create: () => EditorElement;
 };
@@ -268,6 +276,194 @@ export function createElementByType(
           gap: "20px",
           width: "100%",
         },
+      };
+    case "navbar":
+      return {
+        id: v4(),
+        name: "Navigation Bar",
+        type: "navbar",
+        styles: { width: "100%", backgroundColor: "#09090b", color: "#fafafa" },
+        content: {
+          brandName: "Northstar",
+          ctaLabel: "Get Started",
+          ctaHref: "#checkout",
+          navLinks: [
+            { label: "Features", href: "#features" },
+            { label: "Pricing", href: "#pricing" },
+            { label: "FAQ", href: "#faq" },
+          ],
+        },
+      };
+    case "pricing":
+      return {
+        id: v4(),
+        name: "Pricing Table",
+        type: "pricing",
+        styles: { width: "100%", backgroundColor: "#ffffff", paddingTop: "64px", paddingBottom: "64px" },
+        content: {
+          heading: "Simple, transparent pricing",
+          subheading: "Switch between monthly and yearly billing anytime.",
+          tiers: [
+            {
+              name: "Starter",
+              monthlyPrice: "$29",
+              yearlyPrice: "$24",
+              description: "For solo builders launching their first funnel.",
+              features: ["1 Custom Subdomain", "Lead Capture Forms", "Email Support"],
+              ctaLabel: "Start Free",
+              ctaHref: "#checkout",
+            },
+            {
+              name: "Growth",
+              monthlyPrice: "$79",
+              yearlyPrice: "$64",
+              description: "Everything growing teams need to scale conversions.",
+              features: ["Unlimited Funnels", "Stripe Connect Checkout", "Automated CRM Pipelines", "Priority Support"],
+              ctaLabel: "Get Growth",
+              ctaHref: "#checkout",
+              featured: true,
+            },
+            {
+              name: "Scale",
+              monthlyPrice: "$199",
+              yearlyPrice: "$159",
+              description: "For agencies managing multiple client brands.",
+              features: ["Unlimited Workspaces", "White-label Domains", "Dedicated Account Manager"],
+              ctaLabel: "Contact Sales",
+              ctaHref: "#contact",
+            },
+          ],
+        },
+      };
+    case "faq":
+      return {
+        id: v4(),
+        name: "FAQ Accordion",
+        type: "faq",
+        styles: { width: "100%", backgroundColor: "#fafafa", paddingTop: "64px", paddingBottom: "64px" },
+        content: {
+          heading: "Frequently asked questions",
+          subheading: "Everything you need to know before getting started.",
+          items: [
+            {
+              title: "How fast can we launch?",
+              body: "You can publish your first multi-step funnel in under 15 minutes using our ready-made blocks.",
+            },
+            {
+              title: "Does Stripe checkout support subscriptions?",
+              body: "Yes — sell one-time products, recurring subscriptions, or let buyers pick multiple items at once.",
+            },
+            {
+              title: "Can I cancel or switch plans anytime?",
+              body: "Absolutely. There are no long-term lock-ins and you can change plans whenever you need.",
+            },
+          ],
+        },
+      };
+    case "testimonials":
+      return {
+        id: v4(),
+        name: "Testimonials",
+        type: "testimonials",
+        styles: { width: "100%", backgroundColor: "#ffffff", paddingTop: "64px", paddingBottom: "64px" },
+        content: {
+          heading: "Trusted by modern teams",
+          items: [
+            {
+              title: "Maya Lin",
+              meta: "Founder, Kestrel Studio",
+              body: "We replaced three separate tools and launched our client's funnel in a single afternoon.",
+            },
+            {
+              title: "Daniel Ortiz",
+              meta: "Head of Growth, Verve",
+              body: "Our checkout conversion jumped 28% after switching to selectable products.",
+            },
+            {
+              title: "Sora Takahashi",
+              meta: "Creative Director, Alder & Oak",
+              body: "Clean, fast, and zero bloated templates fighting our brand typography.",
+            },
+          ],
+        },
+      };
+    case "stats":
+      return {
+        id: v4(),
+        name: "Stats Strip",
+        type: "stats",
+        styles: { width: "100%", backgroundColor: "#09090b", color: "#fafafa", paddingTop: "48px", paddingBottom: "48px" },
+        content: {
+          items: [
+            { title: "Active Teams", value: "2,400+", body: "Shipping weekly" },
+            { title: "Avg. Conversion", value: "14.8%", body: "Across checkout steps" },
+            { title: "Uptime SLA", value: "99.98%", body: "Global edge hosting" },
+            { title: "Setup Time", value: "< 5 min", body: "From draft to live" },
+          ],
+        },
+      };
+    case "countdown":
+      return {
+        id: v4(),
+        name: "Countdown Timer",
+        type: "countdown",
+        styles: { width: "100%", backgroundColor: "#09090b", color: "#fafafa", paddingTop: "48px", paddingBottom: "48px" },
+        content: {
+          heading: "Launch offer ends soon",
+          subheading: "Lock in founder pricing before the timer hits zero.",
+          targetDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
+        },
+      };
+    case "tabs":
+      return {
+        id: v4(),
+        name: "Interactive Tabs",
+        type: "tabs",
+        styles: { width: "100%", backgroundColor: "#ffffff", paddingTop: "56px", paddingBottom: "56px" },
+        content: {
+          heading: "Built for every stage of your funnel",
+          items: [
+            {
+              title: "Design",
+              body: "Compose responsive landing pages visually with live desktop, tablet, and mobile overrides.",
+            },
+            {
+              title: "Convert",
+              body: "Capture leads straight into your CRM pipeline and trigger automated follow-ups.",
+            },
+            {
+              title: "Monetize",
+              body: "Collect one-time or recurring Stripe payments with zero external plugins.",
+            },
+          ],
+        },
+      };
+    case "embed":
+      return {
+        id: v4(),
+        name: "Custom Embed",
+        type: "embed",
+        styles: { width: "100%", height: "420px", paddingTop: "16px", paddingBottom: "16px" },
+        content: {
+          embedUrl: "https://cal.com",
+          heading: "Embedded Widget",
+        },
+      };
+    case "divider":
+      return {
+        id: v4(),
+        name: "Divider",
+        type: "divider",
+        styles: { width: "100%", paddingTop: "16px", paddingBottom: "16px", color: "#e4e4e7" },
+        content: {},
+      };
+    case "icon":
+      return {
+        id: v4(),
+        name: "Icon",
+        type: "icon",
+        styles: { color: "#10b981", width: "fit-content" },
+        content: { iconName: "Sparkles", iconSize: 32 },
       };
     default:
       return null;
@@ -691,6 +887,62 @@ export const PREBUILT_BLOCKS: PrebuiltBlockMeta[] = [
         },
       ],
     }),
+  },
+  {
+    id: "navbar",
+    name: "Navigation Bar",
+    category: "Interactive",
+    description: "Sticky header with links, CTA button, and mobile menu.",
+    create: () => createElementByType("navbar")!,
+  },
+  {
+    id: "pricing",
+    name: "Pricing Table",
+    category: "Interactive",
+    description: "3-tier pricing cards with Monthly/Yearly toggle.",
+    create: () => createElementByType("pricing")!,
+  },
+  {
+    id: "faq",
+    name: "FAQ Accordion",
+    category: "Interactive",
+    description: "Expandable Q&A items with smooth animated transitions.",
+    create: () => createElementByType("faq")!,
+  },
+  {
+    id: "testimonials",
+    name: "Testimonials",
+    category: "Sections",
+    description: "3-column customer proof cards with ratings.",
+    create: () => createElementByType("testimonials")!,
+  },
+  {
+    id: "stats",
+    name: "Stats Strip",
+    category: "Sections",
+    description: "High-contrast 4-metric KPI highlight band.",
+    create: () => createElementByType("stats")!,
+  },
+  {
+    id: "countdown",
+    name: "Countdown Timer",
+    category: "Interactive",
+    description: "Live ticking launch countdown for urgent offers.",
+    create: () => createElementByType("countdown")!,
+  },
+  {
+    id: "tabs",
+    name: "Interactive Tabs",
+    category: "Interactive",
+    description: "Clickable tabbed feature switcher.",
+    create: () => createElementByType("tabs")!,
+  },
+  {
+    id: "embed",
+    name: "Custom Embed",
+    category: "Interactive",
+    description: "Embed Calendly, Typeform, Maps, or any iframe URL.",
+    create: () => createElementByType("embed")!,
   },
   {
     id: "footer",

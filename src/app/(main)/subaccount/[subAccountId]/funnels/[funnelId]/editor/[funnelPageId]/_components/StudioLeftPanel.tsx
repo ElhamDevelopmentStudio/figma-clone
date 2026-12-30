@@ -5,6 +5,8 @@ import Image from "next/image";
 import {
   ChevronDown,
   ChevronRight,
+  Clock,
+  Code2,
   Columns2,
   Columns3,
   CreditCard,
@@ -13,15 +15,18 @@ import {
   FileText,
   GripVertical,
   Heading1,
+  HelpCircle,
   ImageIcon,
   Layers,
   LayoutTemplate,
   Link2,
   Lock,
   Mail,
+  Minus,
   MousePointerClick,
   Plus,
   Search,
+  Sparkles,
   Square,
   Trash2,
   Type,
@@ -62,6 +67,8 @@ const ELEMENTS_LIST: {
   { id: "link", label: "Text Link", group: "Basic", icon: Link2 },
   { id: "image", label: "Image", group: "Basic", icon: ImageIcon },
   { id: "video", label: "Video", group: "Basic", icon: Video },
+  { id: "icon", label: "Icon", group: "Basic", icon: Sparkles },
+  { id: "divider", label: "Divider", group: "Basic", icon: Minus },
   { id: "contactForm", label: "Lead Form", group: "Conversion", icon: Mail },
   {
     id: "paymentForm",
@@ -69,6 +76,9 @@ const ELEMENTS_LIST: {
     group: "Conversion",
     icon: CreditCard,
   },
+  { id: "faq", label: "FAQ Accordion", group: "Conversion", icon: HelpCircle },
+  { id: "countdown", label: "Countdown", group: "Conversion", icon: Clock },
+  { id: "embed", label: "Custom Embed", group: "Conversion", icon: Code2 },
   { id: "container", label: "Stack", group: "Layout", icon: Square },
   { id: "2Col", label: "2 Columns", group: "Layout", icon: Columns2 },
   { id: "3Col", label: "3 Columns", group: "Layout", icon: Columns3 },
@@ -185,7 +195,7 @@ export default function StudioLeftPanel({ subAccountId }: Props) {
               Click any section to preview it, then drag and drop it onto the
               canvas.
             </p>
-            {(["Sections", "Conversion"] as const).map((cat) => (
+            {(["Sections", "Interactive", "Conversion"] as const).map((cat) => (
               <div key={cat} className="space-y-2">
                 <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground/80">
                   {cat}
@@ -614,6 +624,79 @@ function BlockThumbnail({ id }: { id: PrebuiltBlockId }) {
         <div className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2.5">
           <div className="h-1.5 w-20 rounded bg-zinc-500" />
           <div className="h-1.5 w-10 rounded bg-emerald-500" />
+        </div>
+      );
+    case "navbar":
+      return (
+        <div className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2">
+          <div className="h-2 w-12 rounded bg-zinc-200" />
+          <div className="flex gap-1.5">
+            <div className="h-1.5 w-6 rounded bg-zinc-600" />
+            <div className="h-1.5 w-6 rounded bg-zinc-600" />
+            <div className="h-3 w-10 rounded bg-emerald-500" />
+          </div>
+        </div>
+      );
+    case "pricing":
+      return (
+        <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-zinc-200 bg-white p-2">
+          <div className="h-12 rounded bg-zinc-100 p-1.5" />
+          <div className="h-12 rounded bg-zinc-950 p-1.5 border border-emerald-500" />
+          <div className="h-12 rounded bg-zinc-100 p-1.5" />
+        </div>
+      );
+    case "faq":
+      return (
+        <div className="space-y-1 rounded-lg border border-zinc-200 bg-white p-2">
+          <div className="h-2.5 w-full rounded bg-zinc-100" />
+          <div className="h-2.5 w-full rounded bg-zinc-100" />
+          <div className="h-2.5 w-full rounded bg-zinc-100" />
+        </div>
+      );
+    case "testimonials":
+      return (
+        <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-zinc-200 bg-white p-2">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="rounded bg-zinc-100 p-1.5 space-y-1">
+              <div className="h-1 w-6 rounded bg-amber-400" />
+              <div className="h-2 w-full rounded bg-zinc-300" />
+            </div>
+          ))}
+        </div>
+      );
+    case "stats":
+      return (
+        <div className="grid grid-cols-4 gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 p-2.5">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="space-y-1 text-center">
+              <div className="mx-auto h-2 w-7 rounded bg-emerald-400" />
+              <div className="mx-auto h-1 w-6 rounded bg-zinc-600" />
+            </div>
+          ))}
+        </div>
+      );
+    case "countdown":
+      return (
+        <div className="grid grid-cols-4 gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 p-2.5">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-7 rounded border border-zinc-800 bg-zinc-900" />
+          ))}
+        </div>
+      );
+    case "tabs":
+      return (
+        <div className="space-y-1.5 rounded-lg border border-zinc-200 bg-white p-2">
+          <div className="flex justify-center gap-1">
+            <div className="h-2.5 w-10 rounded-full bg-zinc-950" />
+            <div className="h-2.5 w-10 rounded-full bg-zinc-200" />
+          </div>
+          <div className="h-8 w-full rounded bg-zinc-100" />
+        </div>
+      );
+    case "embed":
+      return (
+        <div className="flex h-12 items-center justify-center rounded-lg border border-dashed border-zinc-300 bg-zinc-50">
+          <div className="h-2 w-16 rounded bg-emerald-500/50" />
         </div>
       );
   }

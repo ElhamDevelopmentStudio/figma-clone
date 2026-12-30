@@ -21,10 +21,12 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
+  AnimationPreset,
   DeviceTypes,
   getEffectiveStyles,
   useEditor,
 } from "@/providers/editor/editor-provider";
+import { AVAILABLE_EDITOR_ICONS } from "./funnel-editor/funnel-editor-components/InteractiveBlocks";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
@@ -140,7 +142,18 @@ function ColorPickerField({
   );
 }
 
-export default function StudioInspector() {
+type PageOption = {
+  id: string;
+  name: string;
+  pathName: string;
+  order: number;
+};
+
+export default function StudioInspector({
+  funnelPages = [],
+}: {
+  funnelPages?: PageOption[];
+}) {
   const { state, dispatch } = useEditor();
   const [styleState, setStyleState] = useState<"normal" | "hover">("normal");
   const [gradStart, setGradStart] = useState("#09090b");
@@ -214,7 +227,7 @@ export default function StudioInspector() {
     });
   };
 
-  const updateContent = (patch: Record<string, string>) => {
+  const updateContent = (patch: Record<string, any>) => {
     if (!hasSelection || Array.isArray(el.content)) return;
     dispatch({
       type: "UPDATE_ELEMENT",
@@ -222,6 +235,26 @@ export default function StudioInspector() {
         elementDetails: {
           ...el,
           content: { ...el.content, ...patch },
+        },
+      },
+    });
+  };
+
+  const updateAnimation = (
+    patch: Partial<{ preset: AnimationPreset; duration: number; delay: number }>
+  ) => {
+    if (!hasSelection) return;
+    dispatch({
+      type: "UPDATE_ELEMENT",
+      payload: {
+        elementDetails: {
+          ...el,
+          animation: {
+            preset: el.animation?.preset || "none",
+            duration: el.animation?.duration ?? 0.5,
+            delay: el.animation?.delay ?? 0,
+            ...patch,
+          },
         },
       },
     });
@@ -450,12 +483,44 @@ export default function StudioInspector() {
                       <label className="text-[11px] text-muted-foreground">
                         Destination URL
                       </label>
+                      {funnelPages.length > 0 && (
+                        <select
+                          aria-label="Link to funnel step"
+                          data-testid="funnel-step-link-picker"
+                          value={
+                            funnelPages.some(
+                              (p) =>
+                                `/${p.pathName}` ===
+                                (!Array.isArray(el.content)
+                                  ? el.content.href
+                                  : "")
+                            )
+                              ? !Array.isArray(el.content)
+                                ? el.content.href || ""
+                                : ""
+                              : ""
+                          }
+                          onChange={(e) => {
+                            if (e.target.value) {
+                              updateContent({ href: e.target.value });
+                            }
+                          }}
+                          className="mb-1.5 h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
+                        >
+                          <option value="">Jump to funnel step…</option>
+                          {funnelPages.map((p, idx) => (
+                            <option key={p.id} value={`/${p.pathName}`}>
+                              Step {idx + 1}: {p.name} (/{p.pathName})
+                            </option>
+                          ))}
+                        </select>
+                      )}
                       <Input
                         value={el.content.href || ""}
                         onChange={(e) =>
                           updateContent({ href: e.target.value })
                         }
-                        placeholder="https://..."
+                        placeholder="https://... or /checkout"
                         className="h-8 font-mono text-xs"
                       />
                     </div>
@@ -538,6 +603,201 @@ export default function StudioInspector() {
                           updateContent({ formButton: e.target.value })
                         }
                         className="h-8 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1.5 pt-1">
+                      <label className="text-[11px] text-muted-foreground">
+                        Extra Form Fields
+                      </label>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {(
+                          [
+                            { key: "showPhone", label: "Phone" },
+                            { key: "showCompany", label: "Company" },
+                            { key: "showMessage", label: "Message" },
+                          ] as const
+                        ).map((f) => {
+                          const on = Boolean(
+                            !Array.isArray(el.content) && el.content[f.key]
+                          );
+                          return (
+                            <button
+                              key={f.key}
+                              type="button"
+                              onClick={() => updateContent({ [f.key]: !on })}
+                              className={cn(
+                                "rounded-md border py-1 text-[10.5px] font-medium transition-colors",
+                                on
+                                  ? "border-primary/50 bg-primary/15 text-primary"
+                                  : "border-border/80 bg-card text-muted-foreground hover:text-foreground"
+                              )}
+                            >
+                              {f.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {el.type === "navbar" && (
+                  <>
+                    <div className="space-y-1">
+                      <label className="text-[11px] text-muted-foreground">
+                        Brand Name
+                      </label>
+                      <Input
+                        value={el.content.brandName || ""}
+                        onChange={(e) =>
+                          updateContent({ brandName: e.target.value })
+                        }
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <label className="text-[11px] text-muted-foreground">
+                          CTA Label
+                        </label>
+                        <Input
+                          value={el.content.ctaLabel || ""}
+                          onChange={(e) =>
+                            updateContent({ ctaLabel: e.target.value })
+                          }
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] text-muted-foreground">
+                          CTA Link
+                        </label>
+                        <Input
+                          value={el.content.ctaHref || ""}
+                          onChange={(e) =>
+                            updateContent({ ctaHref: e.target.value })
+                          }
+                          className="h-8 font-mono text-xs"
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {(el.type === "pricing" ||
+                  el.type === "faq" ||
+                  el.type === "testimonials" ||
+                  el.type === "tabs" ||
+                  el.type === "countdown") && (
+                  <>
+                    <div className="space-y-1">
+                      <label className="text-[11px] text-muted-foreground">
+                        Section Heading
+                      </label>
+                      <Input
+                        value={el.content.heading || ""}
+                        onChange={(e) =>
+                          updateContent({ heading: e.target.value })
+                        }
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    {(el.type === "pricing" ||
+                      el.type === "faq" ||
+                      el.type === "countdown") && (
+                      <div className="space-y-1">
+                        <label className="text-[11px] text-muted-foreground">
+                          Subheading
+                        </label>
+                        <Input
+                          value={el.content.subheading || ""}
+                          onChange={(e) =>
+                            updateContent({ subheading: e.target.value })
+                          }
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                    )}
+                    {el.type === "countdown" && (
+                      <div className="space-y-1">
+                        <label className="text-[11px] text-muted-foreground">
+                          Target Date (ISO)
+                        </label>
+                        <Input
+                          value={el.content.targetDate || ""}
+                          onChange={(e) =>
+                            updateContent({ targetDate: e.target.value })
+                          }
+                          className="h-8 font-mono text-xs"
+                        />
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {el.type === "embed" && (
+                  <>
+                    <div className="space-y-1">
+                      <label className="text-[11px] text-muted-foreground">
+                        Widget Title
+                      </label>
+                      <Input
+                        value={el.content.heading || ""}
+                        onChange={(e) =>
+                          updateContent({ heading: e.target.value })
+                        }
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[11px] text-muted-foreground">
+                        Iframe Embed URL
+                      </label>
+                      <Input
+                        value={el.content.embedUrl || ""}
+                        onChange={(e) =>
+                          updateContent({ embedUrl: e.target.value })
+                        }
+                        placeholder="https://cal.com/..."
+                        className="h-8 font-mono text-xs"
+                      />
+                    </div>
+                  </>
+                )}
+
+                {el.type === "icon" && (
+                  <>
+                    <div className="space-y-1">
+                      <label className="text-[11px] text-muted-foreground">
+                        Icon
+                      </label>
+                      <select
+                        value={el.content.iconName || "Sparkles"}
+                        onChange={(e) =>
+                          updateContent({ iconName: e.target.value })
+                        }
+                        className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
+                      >
+                        {AVAILABLE_EDITOR_ICONS.map((ic) => (
+                          <option key={ic} value={ic}>
+                            {ic}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[11px] text-muted-foreground">
+                        Size (px)
+                      </label>
+                      <Input
+                        type="number"
+                        min={16}
+                        max={96}
+                        value={el.content.iconSize || 32}
+                        onChange={(e) =>
+                          updateContent({ iconSize: Number(e.target.value) })
+                        }
+                        className="h-8 font-mono text-xs"
                       />
                     </div>
                   </>
@@ -862,6 +1122,73 @@ export default function StudioInspector() {
                 </div>
               </div>
             </section>
+
+            {/* Scroll-Reveal Animation */}
+            {!isBody && styleState === "normal" && (
+              <section className="space-y-2.5 border-b border-border/60 pb-4">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                  Scroll Animation
+                </p>
+                <div className="space-y-1">
+                  <label className="text-[11px] text-muted-foreground">
+                    Entrance Preset
+                  </label>
+                  <select
+                    data-testid="inspector-animation-preset"
+                    value={el.animation?.preset || "none"}
+                    onChange={(e) =>
+                      updateAnimation({
+                        preset: e.target.value as AnimationPreset,
+                      })
+                    }
+                    className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
+                  >
+                    <option value="none">None</option>
+                    <option value="fade-up">Fade Up</option>
+                    <option value="fade-in">Fade In</option>
+                    <option value="slide-left">Slide Left</option>
+                    <option value="slide-right">Slide Right</option>
+                    <option value="zoom-in">Zoom In</option>
+                  </select>
+                </div>
+                {el.animation?.preset && el.animation.preset !== "none" && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <label className="text-[11px] text-muted-foreground">
+                        Duration (s)
+                      </label>
+                      <Input
+                        type="number"
+                        min={0.1}
+                        max={2}
+                        step={0.1}
+                        value={el.animation.duration ?? 0.5}
+                        onChange={(e) =>
+                          updateAnimation({ duration: Number(e.target.value) })
+                        }
+                        className="h-8 font-mono text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[11px] text-muted-foreground">
+                        Delay (s)
+                      </label>
+                      <Input
+                        type="number"
+                        min={0}
+                        max={2}
+                        step={0.1}
+                        value={el.animation.delay ?? 0}
+                        onChange={(e) =>
+                          updateAnimation({ delay: Number(e.target.value) })
+                        }
+                        className="h-8 font-mono text-xs"
+                      />
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
 
             {/* Per-Device Responsive Visibility */}
             {!isBody && styleState === "normal" && (
