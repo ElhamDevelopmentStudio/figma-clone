@@ -340,19 +340,36 @@ model ClassName {
 }
 
 model FunnelPage {
-  id           String   @id @default(uuid())
-  name         String
-  pathName     String   @default("")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  visits       Int      @default(0)
-  content      String?  @db.Text
-  order        Int
-  previewImage String?  @db.Text
-  funnelId     String
-  Funnel       Funnel   @relation(fields: [funnelId], references: [id], onDelete: Cascade)
+  id               String              @id @default(uuid())
+  name             String
+  pathName         String              @default("")
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  visits           Int                 @default(0)
+  content          String?             @db.Text
+  order            Int
+  previewImage     String?             @db.Text
+  seoTitle         String?             @db.Text
+  seoDescription   String?             @db.Text
+  ogImage          String?             @db.Text
+  customCss        String?             @db.Text
+  customHeadScript String?             @db.Text
+  funnelId         String
+  Funnel           Funnel              @relation(fields: [funnelId], references: [id], onDelete: Cascade)
+  Versions         FunnelPageVersion[]
 
   @@index([funnelId])
+}
+
+model FunnelPageVersion {
+  id           String     @id @default(uuid())
+  funnelPageId String
+  FunnelPage   FunnelPage @relation(fields: [funnelPageId], references: [id], onDelete: Cascade)
+  label        String     @default("Saved snapshot")
+  content      String     @db.Text
+  createdAt    DateTime   @default(now())
+
+  @@index([funnelPageId])
 }
 
 model AgencySidebarOption {

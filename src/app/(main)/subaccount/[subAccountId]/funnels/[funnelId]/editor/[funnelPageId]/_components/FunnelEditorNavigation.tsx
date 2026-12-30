@@ -14,9 +14,12 @@ import { toast } from "sonner";
 import {
   ArrowLeft,
   Check,
+  Code2,
   Eye,
   EyeOff,
+  Globe,
   Grid,
+  History,
   Laptop,
   Loader2,
   Redo2,
@@ -25,6 +28,8 @@ import {
   Tablet,
   Undo2,
 } from "lucide-react";
+import { createFunnelPageSnapshot } from "@/lib/editor-page-actions";
+import EditorPowerModals, { PowerModalTab } from "./EditorPowerModals";
 import {
   DeviceTypes,
   getEffectiveStyles,
@@ -75,6 +80,7 @@ export default function FunnelEditorNavigation({
   const { state, dispatch } = useEditor();
   const [saving, setSaving] = useState(false);
   const [pageName, setPageName] = useState(funnelPageDetails.name);
+  const [powerTab, setPowerTab] = useState<PowerModalTab>(null);
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -100,11 +106,18 @@ export default function FunnelEditorNavigation({
         );
         dispatch({ type: "MARK_SAVED" });
         if (!silent) {
-          await saveActivityLogsNotification({
-            agencyId: undefined,
-            description: `Updated a funnel page | ${response?.name}`,
-            subAccountId,
-          });
+          await Promise.allSettled([
+            createFunnelPageSnapshot({
+              pageId: funnelPageDetails.id,
+              content,
+              label: `Saved ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`,
+            }),
+            saveActivityLogsNotification({
+              agencyId: undefined,
+              description: `Updated a funnel page | ${response?.name}`,
+              subAccountId,
+            }),
+          ]);
           toast.success("Page saved");
         }
       } catch {
@@ -463,6 +476,48 @@ export default function FunnelEditorNavigation({
             </Tooltip>
           </div>
 
+          <div className="hidden lg:flex items-center rounded-lg border border-border/70 bg-card p-0.5">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  data-testid="open-seo-modal"
+                  onClick={() => setPowerTab("seo")}
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  <Globe className="h-3.5 w-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">SEO &amp; Custom Code</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  data-testid="open-history-modal"
+                  onClick={() => setPowerTab("history")}
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  <History className="h-3.5 w-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">Version History</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  data-testid="open-export-modal"
+                  onClick={() => setPowerTab("export")}
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  <Code2 className="h-3.5 w-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">Export HTML</TooltipContent>
+            </Tooltip>
+          </div>
+
           <Button
             variant="outline"
             size="sm"
@@ -488,6 +543,15 @@ export default function FunnelEditorNavigation({
           </Button>
         </div>
       </header>
+
+      <EditorPowerModals
+        openTab={powerTab}
+        onClose={() => setPowerTab(null)}
+        onSwitchTab={(t) => setPowerTab(t)}
+        subAccountId={subAccountId}
+        funnelId={funnelId}
+        funnelPageDetails={funnelPageDetails}
+      />
     </TooltipProvider>
   );
 }
