@@ -221,9 +221,10 @@ const Container = ({ element }: Props) => {
     content.length === 0;
 
   const isRowLayout =
-    type === "2Col" ||
-    type === "3Col" ||
-    effectiveStyles?.flexDirection === "row";
+    effectiveStyles?.flexDirection === "row" ||
+    ((type === "2Col" || type === "3Col") &&
+      effectiveStyles?.flexDirection !== "column" &&
+      !(isEdit && state.editor.device === "Mobile"));
 
   const children = Array.isArray(content) ? content : [];
 
@@ -245,10 +246,15 @@ const Container = ({ element }: Props) => {
         onClick={handleClick}
         className={cn(
           "relative transition-all duration-150",
-          type === "__body" && "min-h-full w-full",
+          type === "__body" && "min-h-full w-full overflow-x-hidden",
+          type !== "__body" && "min-w-0 max-w-full",
           (type === "container" || type === "section") && "w-full max-w-full",
-          type === "2Col" && "flex w-full flex-col md:flex-row",
-          type === "3Col" && "flex w-full flex-col md:flex-row",
+          (type === "2Col" || type === "3Col") &&
+            (isEdit
+              ? state.editor.device === "Mobile"
+                ? "flex w-full flex-col"
+                : "flex w-full flex-row"
+              : "flex w-full flex-col md:flex-row"),
           isEdit &&
             type !== "__body" &&
             "hover:ring-1 hover:ring-primary/45",

@@ -1,7 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
+import { Zap } from "lucide-react";
+import { toast } from "sonner";
 import {
   type EditorElement,
   getEffectiveStyles,
@@ -18,6 +20,7 @@ interface EditorLinkProps {
 const LinkComponent: React.FC<EditorLinkProps> = ({ element }) => {
   const { dispatch, state } = useEditor();
   const { editor } = state;
+  const [firing, setFiring] = useState(false);
 
   const isEdit = !editor.liveMode && !editor.previewMode;
   const isSelected = isEdit && editor.selectedElement.id === element.id;
@@ -31,6 +34,9 @@ const LinkComponent: React.FC<EditorLinkProps> = ({ element }) => {
     ? getEffectiveStyles(element, editor.device)
     : element.styles;
 
+  const contentObj = !Array.isArray(element.content) ? element.content : {};
+  const triggerAction = contentObj.triggerAction || "link";
+
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!isEdit) return;
@@ -38,6 +44,42 @@ const LinkComponent: React.FC<EditorLinkProps> = ({ element }) => {
       type: "CHANGE_CLICKED_ELEMENT",
       payload: { elementDetails: element },
     });
+  };
+
+  const handleLiveTrigger = async (e: React.MouseEvent) => {
+    if (triggerAction === "scroll" && contentObj.href?.startsWith("#")) {
+      e.preventDefault();
+      const target = document.querySelector(contentObj.href);
+      target?.scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+
+    if (triggerAction === "automation" && contentObj.automationId) {
+      e.preventDefault();
+      if (firing) return;
+      setFiring(true);
+      try {
+        const res = await fetch(
+          `/api/automations/webhook/${contentObj.automationId}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              event: "button.clicked",
+              buttonLabel: contentObj.innerText || element.name,
+              elementId: element.id,
+              funnelPageId: editor.funnelPageId,
+            }),
+          }
+        );
+        if (!res.ok) throw new Error("Automation failed");
+        toast.success(contentObj.triggerToast || "Action triggered!");
+      } catch {
+        toast.error("Could not trigger automation");
+      } finally {
+        setFiring(false);
+      }
+    }
   };
 
   return (
@@ -63,36 +105,58 @@ const LinkComponent: React.FC<EditorLinkProps> = ({ element }) => {
       >
         <ElementToolbar element={element} />
 
-        {!Array.isArray(element.content) && !isEdit && (
-          <Link href={element.content.href || "#"}>
-            {element.content.innerText}
-          </Link>
-        )}
+        {!Array.isArray(element.content) &&
+          !isEdit &&
+          (triggerAction === "automation" ? (
+            <button
+              type="button"
+              onClick={handleLiveTrigger}
+              disabled={firing}
+              className="inline-flex items-center gap-1.5"
+            >
+              {firing ? "Running…" : element.content.innerText}
+            </button>
+          ) : (
+            <Link
+              href={element.content.href || "#"}
+              onClick={handleLiveTrigger}
+            >
+              {element.content.innerText}
+            </Link>
+          ))}
 
         {isEdit && (
-          <span
-            contentEditable={!element.locked}
-            suppressContentEditableWarning
-            className="outline-none"
-            onBlur={(e) => {
-              const spanElement = e.target as HTMLSpanElement;
-              dispatch({
-                type: "UPDATE_ELEMENT",
-                payload: {
-                  elementDetails: {
-                    ...element,
-                    content: {
-                      ...(!Array.isArray(element.content)
-                        ? element.content
-                        : {}),
-                      innerText: spanElement.innerText,
+          <span className="inline-flex items-center gap-1.5">
+            {triggerAction === "automation" && contentObj.automationId && (
+              <Zap
+                className="h-3 w-3 shrink-0 text-emerald-400"
+                aria-label="Automation trigger active"
+              />
+            )}
+            <span
+              contentEditable={!element.locked}
+              suppressContentEditableWarning
+              className="outline-none"
+              onBlur={(e) => {
+                const spanElement = e.target as HTMLSpanElement;
+                dispatch({
+                  type: "UPDATE_ELEMENT",
+                  payload: {
+                    elementDetails: {
+                      ...element,
+                      content: {
+                        ...(!Array.isArray(element.content)
+                          ? element.content
+                          : {}),
+                        innerText: spanElement.innerText,
+                      },
                     },
                   },
-                },
-              });
-            }}
-          >
-            {!Array.isArray(element.content) && element.content.innerText}
+                });
+              }}
+            >
+              {!Array.isArray(element.content) && element.content.innerText}
+            </span>
           </span>
         )}
       </div>

@@ -57,6 +57,9 @@ export type EditorElement = {
         innerText?: string;
         html?: string;
         src?: string;
+        triggerAction?: "link" | "scroll" | "automation";
+        automationId?: string;
+        triggerToast?: string;
         formTitle?: string;
         formDescription?: string;
         formButton?: string;
@@ -319,13 +322,23 @@ export function computeAutoLayoutStyles(
   const al = el.autoLayout;
   const out: React.CSSProperties = {};
 
-  // Automatic responsive fallback for legacy 2Col / 3Col even before Auto Layout is explicitly enabled
+  // Automatic responsive fallback for containers & rows even before Auto Layout is explicitly enabled
   if (!al?.enabled) {
-    if ((el.type === "2Col" || el.type === "3Col") && device === "Mobile") {
+    const isLegacyRow =
+      el.type === "2Col" ||
+      el.type === "3Col" ||
+      el.styles?.flexDirection === "row";
+
+    if (isLegacyRow && device === "Mobile") {
       out.display = "flex";
       out.flexDirection = "column";
       out.alignItems = "stretch";
+      if (!el.styles?.gap) out.gap = "16px";
+    } else if (el.type === "3Col" && device === "Tablet") {
+      out.display = "flex";
+      out.flexWrap = "wrap";
     }
+
     if (al?.widthMode === "fill") {
       out.width = "100%";
       out.flex = "1 1 0%";
@@ -334,6 +347,26 @@ export function computeAutoLayoutStyles(
       out.width = "fit-content";
       out.maxWidth = "100%";
     }
+
+    // Fluid padding scaling on Mobile/Tablet for all containers/sections by default
+    if (al?.fluidPadding !== false && device !== "Desktop") {
+      const factor = device === "Mobile" ? 0.45 : 0.72;
+      const scalePx = (v: unknown) => {
+        if (typeof v !== "string") return undefined;
+        const num = parseFloat(v);
+        if (!Number.isFinite(num) || num <= 20) return undefined;
+        return `${Math.max(16, Math.round(num * factor))}px`;
+      };
+      const pt = scalePx(el.styles?.paddingTop);
+      const pb = scalePx(el.styles?.paddingBottom);
+      const pl = scalePx(el.styles?.paddingLeft);
+      const pr = scalePx(el.styles?.paddingRight);
+      if (pt) out.paddingTop = pt;
+      if (pb) out.paddingBottom = pb;
+      if (pl) out.paddingLeft = pl;
+      if (pr) out.paddingRight = pr;
+    }
+
     return out;
   }
 
@@ -435,6 +468,7 @@ export function getEffectiveStyles(
   if (device === "Mobile") {
     return {
       maxWidth: "100%",
+      minWidth: 0,
       ...el.styles,
       ...autoStyles,
       ...fluidTextPatch,
@@ -445,6 +479,7 @@ export function getEffectiveStyles(
   if (device === "Tablet") {
     return {
       maxWidth: "100%",
+      minWidth: 0,
       ...el.styles,
       ...autoStyles,
       ...(el.tabletStyles || {}),

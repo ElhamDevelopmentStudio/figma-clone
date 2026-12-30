@@ -3,12 +3,9 @@
 import { getFunnelPageDetails } from "@/lib/queries";
 import { PREBUILT_BLOCKS } from "@/lib/editor-blocks";
 import { compileEditorCss } from "@/lib/editor-css";
-import {
-  findElementPath,
-  useEditor,
-} from "@/providers/editor/editor-provider";
+import { useEditor } from "@/providers/editor/editor-provider";
 import { cn } from "@/lib/utils";
-import { ChevronRight, LayoutTemplate, Plus } from "lucide-react";
+import { LayoutTemplate, Plus } from "lucide-react";
 import React, { useEffect, useMemo } from "react";
 import Recursive from "./funnel-editor-components/Recursive";
 
@@ -66,14 +63,6 @@ const FunnelEditor = ({ funnelPageId, liveMode }: Props) => {
     [state.editor.elements, isLiveOrPreview]
   );
 
-  const breadcrumbs = useMemo(
-    () =>
-      !isLiveOrPreview && state.editor.selectedElement.id
-        ? findElementPath(state.editor.elements, state.editor.selectedElement.id)
-        : [],
-    [isLiveOrPreview, state.editor.elements, state.editor.selectedElement.id]
-  );
-
   const bodyEl = state.editor.elements[0];
   const isEmpty =
     !isLiveOrPreview &&
@@ -98,10 +87,10 @@ const FunnelEditor = ({ funnelPageId, liveMode }: Props) => {
             : undefined
         }
         className={cn(
-          "relative min-h-full bg-white text-zinc-950 transition-[width,border-radius,box-shadow,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          "relative min-h-full overflow-x-hidden bg-white text-zinc-950 transition-[width,border-radius,box-shadow,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
           isLiveOrPreview
             ? "w-full min-h-screen rounded-none shadow-none"
-            : "h-fit min-h-[calc(100vh-112px)] rounded-xl border border-border/80 shadow-2xl shadow-black/25",
+            : "h-fit min-h-[calc(100vh-124px)] rounded-xl border border-border/80 shadow-2xl shadow-black/25",
           !isLiveOrPreview &&
             state.editor.device === "Desktop" &&
             "w-full max-w-[1200px]",
@@ -153,43 +142,6 @@ const FunnelEditor = ({ funnelPageId, liveMode }: Props) => {
             <Recursive key={childElement.id} element={childElement} />
           ))}
       </div>
-
-      {/* Bottom Breadcrumb Path Bar (Edit Mode) */}
-      {!isLiveOrPreview && breadcrumbs.length > 0 && (
-        <div
-          data-testid="editor-breadcrumbs"
-          className="sticky bottom-3 z-40 mt-4 inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-border/80 bg-card/95 px-3 py-1.5 text-[11px] shadow-xl backdrop-blur-md"
-        >
-          {breadcrumbs.map((crumb, idx) => {
-            const isLast = idx === breadcrumbs.length - 1;
-            return (
-              <React.Fragment key={crumb.id}>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    dispatch({
-                      type: "CHANGE_CLICKED_ELEMENT",
-                      payload: { elementDetails: crumb },
-                    });
-                  }}
-                  className={cn(
-                    "whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-[10.5px] transition-colors",
-                    isLast
-                      ? "bg-primary/15 font-semibold text-primary"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  )}
-                >
-                  {crumb.name || crumb.type}
-                </button>
-                {!isLast && (
-                  <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground/50" />
-                )}
-              </React.Fragment>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 };

@@ -5,6 +5,7 @@ import React from "react";
 import FunnelEditorNavigation from "./_components/FunnelEditorNavigation";
 import StudioLeftPanel from "./_components/StudioLeftPanel";
 import StudioInspector from "./_components/StudioInspector";
+import EditorBreadcrumbBar from "./_components/EditorBreadcrumbBar";
 import FunnelEditor from "./_components/funnel-editor";
 
 type Props = {
@@ -50,8 +51,11 @@ const EditorPage = async (props: Props) => {
 
         <div className="flex flex-1 min-h-0 overflow-hidden">
           <StudioLeftPanel subAccountId={params.subAccountId} />
-          <div className="flex-1 min-w-0 overflow-y-auto bg-muted/30 obsidian-grid p-4 sm:p-6 flex justify-center">
-            <FunnelEditor funnelPageId={params.funnelPageId} />
+          <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
+            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto bg-muted/30 obsidian-grid p-4 sm:p-6 flex justify-center items-start">
+              <FunnelEditor funnelPageId={params.funnelPageId} />
+            </div>
+            <EditorBreadcrumbBar />
           </div>
           <StudioInspector funnelPages={funnelPages} />
         </div>

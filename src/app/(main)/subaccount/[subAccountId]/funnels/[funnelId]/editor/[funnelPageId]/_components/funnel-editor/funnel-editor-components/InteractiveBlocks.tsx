@@ -45,6 +45,16 @@ const ICON_MAP: Record<
 
 export const AVAILABLE_EDITOR_ICONS = Object.keys(ICON_MAP);
 
+function useCanvasViewport() {
+  const { state } = useEditor();
+  const isEdit = !state.editor.liveMode && !state.editor.previewMode;
+  const device = state.editor.device;
+  const isMobileCanvas = isEdit && device === "Mobile";
+  const isTabletCanvas = isEdit && device === "Tablet";
+  const isDesktopCanvas = !isEdit || device === "Desktop";
+  return { isEdit, device, isMobileCanvas, isTabletCanvas, isDesktopCanvas };
+}
+
 function BlockShell({
   element,
   children,
@@ -86,7 +96,7 @@ function BlockShell({
           });
         }}
         className={cn(
-          "relative w-full transition-all duration-150",
+          "relative w-full min-w-0 max-w-full overflow-hidden transition-all duration-150",
           isEdit && "cursor-pointer hover:ring-1 hover:ring-primary/45",
           isEdit &&
             state.editor.wireframeMode &&
@@ -104,20 +114,29 @@ function BlockShell({
 
 // 1. NAVBAR BLOCK
 export function NavbarBlock({ element }: { element: EditorElement }) {
-  const { state } = useEditor();
-  const isEdit = !state.editor.liveMode && !state.editor.previewMode;
+  const { isEdit, isMobileCanvas, isDesktopCanvas } = useCanvasViewport();
   const [mobileOpen, setMobileOpen] = useState(false);
   const c = !Array.isArray(element.content) ? element.content : {};
   const links = c.navLinks || [];
 
   return (
     <BlockShell element={element}>
-      <nav className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-4">
-        <span className="text-base font-bold tracking-tight">
+      <nav
+        className={cn(
+          "mx-auto flex w-full max-w-6xl items-center justify-between",
+          isMobileCanvas ? "px-4 py-3" : "px-6 py-4"
+        )}
+      >
+        <span className="truncate text-base font-bold tracking-tight">
           {c.brandName || "Brand"}
         </span>
 
-        <div className="hidden md:flex items-center gap-7 text-sm opacity-80">
+        <div
+          className={cn(
+            "items-center gap-7 text-sm opacity-80",
+            isEdit ? (isDesktopCanvas ? "flex" : "hidden") : "hidden md:flex"
+          )}
+        >
           {links.map((l, i) => (
             <a
               key={i}
@@ -130,12 +149,19 @@ export function NavbarBlock({ element }: { element: EditorElement }) {
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {c.ctaLabel && (
             <a
               href={isEdit ? undefined : c.ctaHref || "#"}
               onClick={(e) => isEdit && e.preventDefault()}
-              className="hidden sm:inline-flex rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
+              className={cn(
+                "rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400",
+                isEdit
+                  ? isMobileCanvas
+                    ? "hidden"
+                    : "inline-flex"
+                  : "hidden sm:inline-flex"
+              )}
             >
               {c.ctaLabel}
             </a>
@@ -143,11 +169,13 @@ export function NavbarBlock({ element }: { element: EditorElement }) {
           <button
             type="button"
             onClick={(e) => {
-              if (isEdit) return;
               e.stopPropagation();
               setMobileOpen((p) => !p);
             }}
-            className="flex md:hidden h-8 w-8 items-center justify-center rounded-md border border-current/20"
+            className={cn(
+              "h-8 w-8 items-center justify-center rounded-md border border-current/20",
+              isEdit ? (isDesktopCanvas ? "hidden" : "flex") : "flex md:hidden"
+            )}
             aria-label="Toggle menu"
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
@@ -155,13 +183,21 @@ export function NavbarBlock({ element }: { element: EditorElement }) {
         </div>
       </nav>
 
-      {!isEdit && mobileOpen && (
-        <div className="border-t border-white/10 px-6 py-4 md:hidden space-y-3">
+      {mobileOpen && (
+        <div
+          className={cn(
+            "border-t border-white/10 px-4 py-4 space-y-3",
+            isEdit ? (isDesktopCanvas ? "hidden" : "block") : "md:hidden"
+          )}
+        >
           {links.map((l, i) => (
             <a
               key={i}
-              href={l.href}
-              onClick={() => setMobileOpen(false)}
+              href={isEdit ? undefined : l.href}
+              onClick={(e) => {
+                if (isEdit) e.preventDefault();
+                setMobileOpen(false);
+              }}
               className="block text-sm opacity-90"
             >
               {l.label}
@@ -169,7 +205,8 @@ export function NavbarBlock({ element }: { element: EditorElement }) {
           ))}
           {c.ctaLabel && (
             <a
-              href={c.ctaHref || "#"}
+              href={isEdit ? undefined : c.ctaHref || "#"}
+              onClick={(e) => isEdit && e.preventDefault()}
               className="inline-flex rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950"
             >
               {c.ctaLabel}
@@ -183,17 +220,27 @@ export function NavbarBlock({ element }: { element: EditorElement }) {
 
 // 2. PRICING TABLE BLOCK (Interactive Monthly/Yearly Toggle)
 export function PricingBlock({ element }: { element: EditorElement }) {
-  const { state } = useEditor();
-  const isEdit = !state.editor.liveMode && !state.editor.previewMode;
+  const { isEdit, isMobileCanvas, isTabletCanvas, isDesktopCanvas } =
+    useCanvasViewport();
   const [yearly, setYearly] = useState(false);
   const c = !Array.isArray(element.content) ? element.content : {};
   const tiers = c.tiers || [];
 
   return (
     <BlockShell element={element}>
-      <div className="mx-auto max-w-5xl px-6 text-zinc-950">
+      <div
+        className={cn(
+          "mx-auto max-w-5xl text-zinc-950",
+          isMobileCanvas ? "px-4" : "px-6"
+        )}
+      >
         <div className="text-center space-y-2">
-          <h2 className="text-3xl font-bold tracking-tight">
+          <h2
+            className={cn(
+              "font-bold tracking-tight",
+              isMobileCanvas ? "text-2xl" : "text-3xl"
+            )}
+          >
             {c.heading || "Simple pricing"}
           </h2>
           {c.subheading && (
@@ -234,7 +281,18 @@ export function PricingBlock({ element }: { element: EditorElement }) {
           </div>
         </div>
 
-        <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
+        <div
+          className={cn(
+            "mt-8 grid gap-5",
+            isEdit
+              ? isDesktopCanvas
+                ? "grid-cols-3"
+                : isTabletCanvas
+                  ? "grid-cols-2"
+                  : "grid-cols-1"
+              : "grid-cols-1 md:grid-cols-3"
+          )}
+        >
           {tiers.map((t, i) => (
             <div
               key={i}
@@ -301,15 +359,26 @@ export function PricingBlock({ element }: { element: EditorElement }) {
 
 // 3. FAQ ACCORDION BLOCK
 export function FaqBlock({ element }: { element: EditorElement }) {
+  const { isMobileCanvas } = useCanvasViewport();
   const [openIdx, setOpenIdx] = useState<number | null>(0);
   const c = !Array.isArray(element.content) ? element.content : {};
   const items = c.items || [];
 
   return (
     <BlockShell element={element}>
-      <div className="mx-auto max-w-3xl px-6 text-zinc-950">
+      <div
+        className={cn(
+          "mx-auto max-w-3xl text-zinc-950",
+          isMobileCanvas ? "px-4" : "px-6"
+        )}
+      >
         <div className="text-center space-y-1.5">
-          <h2 className="text-3xl font-bold tracking-tight">
+          <h2
+            className={cn(
+              "font-bold tracking-tight",
+              isMobileCanvas ? "text-2xl" : "text-3xl"
+            )}
+          >
             {c.heading || "Frequently asked questions"}
           </h2>
           {c.subheading && (
@@ -365,18 +434,41 @@ export function FaqBlock({ element }: { element: EditorElement }) {
 
 // 4. TESTIMONIALS BLOCK
 export function TestimonialsBlock({ element }: { element: EditorElement }) {
+  const { isEdit, isMobileCanvas, isTabletCanvas, isDesktopCanvas } =
+    useCanvasViewport();
   const c = !Array.isArray(element.content) ? element.content : {};
   const items = c.items || [];
 
   return (
     <BlockShell element={element}>
-      <div className="mx-auto max-w-5xl px-6 text-zinc-950">
+      <div
+        className={cn(
+          "mx-auto max-w-5xl text-zinc-950",
+          isMobileCanvas ? "px-4" : "px-6"
+        )}
+      >
         {c.heading && (
-          <h2 className="mb-8 text-center text-3xl font-bold tracking-tight">
+          <h2
+            className={cn(
+              "mb-8 text-center font-bold tracking-tight",
+              isMobileCanvas ? "text-2xl" : "text-3xl"
+            )}
+          >
             {c.heading}
           </h2>
         )}
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+        <div
+          className={cn(
+            "grid gap-5",
+            isEdit
+              ? isDesktopCanvas
+                ? "grid-cols-3"
+                : isTabletCanvas
+                  ? "grid-cols-2"
+                  : "grid-cols-1"
+              : "grid-cols-1 md:grid-cols-3"
+          )}
+        >
           {items.map((item, idx) => (
             <div
               key={idx}
@@ -410,15 +502,31 @@ export function TestimonialsBlock({ element }: { element: EditorElement }) {
 
 // 5. STATS STRIP BLOCK
 export function StatsBlock({ element }: { element: EditorElement }) {
+  const { isEdit, isMobileCanvas, isDesktopCanvas } = useCanvasViewport();
   const c = !Array.isArray(element.content) ? element.content : {};
   const items = c.items || [];
 
   return (
     <BlockShell element={element}>
-      <div className="mx-auto grid max-w-5xl grid-cols-2 gap-6 px-6 md:grid-cols-4">
+      <div
+        className={cn(
+          "mx-auto grid max-w-5xl",
+          isMobileCanvas ? "px-4 gap-4" : "px-6 gap-6",
+          isEdit
+            ? isDesktopCanvas
+              ? "grid-cols-4"
+              : "grid-cols-2"
+            : "grid-cols-2 md:grid-cols-4"
+        )}
+      >
         {items.map((item, idx) => (
           <div key={idx} className="text-center space-y-1">
-            <p className="font-mono text-3xl font-bold tracking-tight text-emerald-400 tabular-nums">
+            <p
+              className={cn(
+                "font-mono font-bold tracking-tight text-emerald-400 tabular-nums",
+                isMobileCanvas ? "text-2xl" : "text-3xl"
+              )}
+            >
               {item.value || "0"}
             </p>
             <p className="text-xs font-semibold">{item.title}</p>
@@ -432,6 +540,7 @@ export function StatsBlock({ element }: { element: EditorElement }) {
 
 // 6. COUNTDOWN TIMER BLOCK
 export function CountdownBlock({ element }: { element: EditorElement }) {
+  const { isEdit, isMobileCanvas } = useCanvasViewport();
   const c = !Array.isArray(element.content) ? element.content : {};
   const [remaining, setRemaining] = useState({ d: 2, h: 14, m: 30, s: 0 });
 
@@ -455,16 +564,35 @@ export function CountdownBlock({ element }: { element: EditorElement }) {
 
   return (
     <BlockShell element={element}>
-      <div className="mx-auto max-w-2xl px-6 text-center space-y-4">
+      <div
+        className={cn(
+          "mx-auto max-w-2xl text-center space-y-4",
+          isMobileCanvas ? "px-4" : "px-6"
+        )}
+      >
         <div className="space-y-1">
-          <h3 className="text-2xl font-bold tracking-tight">
+          <h3
+            className={cn(
+              "font-bold tracking-tight",
+              isMobileCanvas ? "text-xl" : "text-2xl"
+            )}
+          >
             {c.heading || "Limited-time launch offer"}
           </h3>
           {c.subheading && (
             <p className="text-sm opacity-75">{c.subheading}</p>
           )}
         </div>
-        <div className="grid grid-cols-4 gap-3 pt-1">
+        <div
+          className={cn(
+            "grid pt-1",
+            isEdit
+              ? isMobileCanvas
+                ? "grid-cols-2 gap-2.5"
+                : "grid-cols-4 gap-3"
+              : "grid-cols-2 sm:grid-cols-4 gap-3"
+          )}
+        >
           {[
             { label: "Days", val: remaining.d },
             { label: "Hours", val: remaining.h },
@@ -491,6 +619,7 @@ export function CountdownBlock({ element }: { element: EditorElement }) {
 
 // 7. INTERACTIVE TABS BLOCK
 export function TabsBlock({ element }: { element: EditorElement }) {
+  const { isMobileCanvas } = useCanvasViewport();
   const [activeIdx, setActiveIdx] = useState(0);
   const c = !Array.isArray(element.content) ? element.content : {};
   const items = c.items || [];
@@ -498,9 +627,19 @@ export function TabsBlock({ element }: { element: EditorElement }) {
 
   return (
     <BlockShell element={element}>
-      <div className="mx-auto max-w-4xl px-6 text-zinc-950 space-y-6">
+      <div
+        className={cn(
+          "mx-auto max-w-4xl text-zinc-950 space-y-6",
+          isMobileCanvas ? "px-4" : "px-6"
+        )}
+      >
         {c.heading && (
-          <h2 className="text-center text-3xl font-bold tracking-tight">
+          <h2
+            className={cn(
+              "text-center font-bold tracking-tight",
+              isMobileCanvas ? "text-2xl" : "text-3xl"
+            )}
+          >
             {c.heading}
           </h2>
         )}
@@ -541,13 +680,17 @@ export function TabsBlock({ element }: { element: EditorElement }) {
 
 // 8. CUSTOM EMBED BLOCK
 export function EmbedBlock({ element }: { element: EditorElement }) {
-  const { state } = useEditor();
-  const isEdit = !state.editor.liveMode && !state.editor.previewMode;
+  const { isEdit, isMobileCanvas } = useCanvasViewport();
   const c = !Array.isArray(element.content) ? element.content : {};
 
   return (
     <BlockShell element={element}>
-      <div className="mx-auto w-full max-w-4xl px-6">
+      <div
+        className={cn(
+          "mx-auto w-full max-w-4xl",
+          isMobileCanvas ? "px-4" : "px-6"
+        )}
+      >
         {isEdit ? (
           <div className="flex h-64 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-zinc-300 bg-zinc-50 text-zinc-600">
             <Code2 className="h-7 w-7 text-emerald-600" />
