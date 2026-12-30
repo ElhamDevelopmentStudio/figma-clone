@@ -1,8 +1,8 @@
 "use server";
 
-import { clerkClient, currentUser, EmailAddress } from "@clerk/nextjs/server";
+import { clerkClient, currentUser } from "@clerk/nextjs/server";
+import { cache } from "react";
 import { db } from "./db";
-import { Sidebar } from "lucide-react";
 import { redirect } from "next/navigation";
 import {
   Agency,
@@ -15,8 +15,6 @@ import {
   Ticket,
   User,
 } from "@prisma/client";
-import { connect } from "http2";
-import AgencyDetails from "@/components/forms/AgencyDetails";
 import { v4 } from "uuid";
 import {
   CreateFunnelFormSchema,
@@ -25,8 +23,20 @@ import {
 } from "./types";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
+import {
+  AuthError,
+  requireAgencyAccess,
+  requireAuth,
+  requireDbUser,
+  requireFunnelAccess,
+  requireFunnelPageAccess,
+  requireLaneAccess,
+  requirePipelineAccess,
+  requireSubAccountAccess,
+  requireTicketAccess,
+} from "./auth-guards";
 
-export const getAuthUserDetails = async () => {
+export const getAuthUserDetails = cache(async () => {
   const user = await currentUser();
   if (!user) {
     return;
@@ -51,7 +61,7 @@ export const getAuthUserDetails = async () => {
   });
 
   return userData;
-};
+});
 
 export const saveActivityLogsNotification = async ({
   agencyId,
@@ -196,6 +206,7 @@ export const updateAgencyDetails = async (
   agencyId: string,
   agenctDetails: Partial<Agency>
 ) => {
+  await requireAgencyAccess(agencyId, ["AGENCY_OWNER", "AGENCY_ADMIN"]);
   const response = await db.agency.update({
     where: {
       id: agencyId,
@@ -207,6 +218,7 @@ export const updateAgencyDetails = async (
 };
 
 export const deleteAgency = async (agencyId: string) => {
+  await requireAgencyAccess(agencyId, ["AGENCY_OWNER"]);
   const response = await db.agency.delete({
     where: {
       id: agencyId,
@@ -219,23 +231,41 @@ export const deleteAgency = async (agencyId: string) => {
 export const initUser = async (newUser: Partial<User>) => {
   const user = await currentUser();
   if (!user) return;
+  const email = user.emailAddresses[0].emailAddress;
+
+  const existing = await db.user.findUnique({
+    where: { email },
+  });
+
+  // Prevent privilege escalation: existing users cannot arbitrarily change their role via initUser
+  const safeRole: Role =
+    existing && existing.agencyId
+      ? existing.role
+      : newUser.role === "AGENCY_OWNER"
+      ? "AGENCY_OWNER"
+      : "SUBACCOUNT_USER";
+
+  const { role: _ignoredRole, id: _ignoredId, email: _ignoredEmail, agencyId: _ignoredAgency, ...safeUpdate } = newUser;
 
   const userData = await db.user.upsert({
     where: {
-      email: user.emailAddresses[0].emailAddress,
+      email,
     },
-    update: newUser,
+    update: {
+      ...safeUpdate,
+      role: safeRole,
+    },
     create: {
       id: user.id,
       avatarUrl: user.imageUrl,
-      email: user.emailAddresses[0].emailAddress,
-      name: `${user.firstName} ${user.lastName}`,
-      role: newUser.role || "SUBACCOUNT_USER",
+      email,
+      name: `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || email,
+      role: safeRole,
     },
   });
 
   await (await clerkClient()).users.updateUserMetadata(user.id, {
-    privateMetadata: { role: newUser.role || "SUBACCOUNT_USER" },
+    privateMetadata: { role: userData.role },
   });
 
   return userData;
@@ -243,6 +273,17 @@ export const initUser = async (newUser: Partial<User>) => {
 
 export const upsertAgency = async (agency: Agency, price?: Plan) => {
   if (!agency.companyEmail) return null;
+  const { dbUser, email } = await requireAuth();
+  if (dbUser?.agencyId && dbUser.agencyId !== agency.id) {
+    throw new AuthError("Forbidden: cannot modify another agency", 403);
+  }
+  const existingAgency = await db.agency.findUnique({
+    where: { id: agency.id },
+    select: { id: true },
+  });
+  if (existingAgency) {
+    await requireAgencyAccess(agency.id, ["AGENCY_OWNER", "AGENCY_ADMIN"]);
+  }
   try {
     const agencyDetails = await db.agency.upsert({
       where: {
@@ -250,7 +291,7 @@ export const upsertAgency = async (agency: Agency, price?: Plan) => {
       },
       update: agency,
       create: {
-        users: { connect: { email: agency.companyEmail } },
+        users: { connect: { email } },
         ...agency,
         SidebarOption: {
           create: [
@@ -295,7 +336,13 @@ export const upsertAgency = async (agency: Agency, price?: Plan) => {
   }
 };
 
-export const getNotificationAndUser = async (agencyId: string) => {
+export const getNotificationAndUser = async (agencyId: string, limit = 50) => {
+  await requireAgencyAccess(agencyId, [
+    "AGENCY_OWNER",
+    "AGENCY_ADMIN",
+    "SUBACCOUNT_USER",
+    "SUBACCOUNT_GUEST",
+  ]);
   try {
     const response = await db.notification.findMany({
       where: { agencyId },
@@ -303,6 +350,7 @@ export const getNotificationAndUser = async (agencyId: string) => {
       orderBy: {
         createdAt: "desc",
       },
+      take: limit,
     });
     return response;
   } catch (error) {
@@ -312,6 +360,7 @@ export const getNotificationAndUser = async (agencyId: string) => {
 
 export const upsertSubAccount = async (subAccount: SubAccount) => {
   if (!subAccount.companyEmail) return null;
+  await requireAgencyAccess(subAccount.agencyId, ["AGENCY_OWNER", "AGENCY_ADMIN"]);
   const agencyOwner = await db.user.findFirst({
     where: {
       Agency: {
@@ -400,14 +449,40 @@ export const getUserPermissions = async (userId: string) => {
 };
 
 export const updateUser = async (user: Partial<User>) => {
+  const { dbUser } = await requireDbUser();
+  if (!user.email) {
+    throw new AuthError("User email is required", 400);
+  }
+
+  const targetUser = await db.user.findUnique({
+    where: { email: user.email },
+  });
+  if (!targetUser) {
+    throw new AuthError("User not found", 404);
+  }
+
+  const isSelf = targetUser.email === dbUser.email;
+  const isAgencyAdmin =
+    dbUser.agencyId &&
+    dbUser.agencyId === targetUser.agencyId &&
+    (dbUser.role === "AGENCY_OWNER" || dbUser.role === "AGENCY_ADMIN");
+
+  if (!isSelf && !isAgencyAdmin) {
+    throw new AuthError("Forbidden: cannot update another user", 403);
+  }
+
+  const { role: requestedRole, agencyId: _ignoredAgency, id: _ignoredId, ...safeFields } = user;
+  const nextRole =
+    requestedRole && isAgencyAdmin ? requestedRole : targetUser.role;
+
   const response = await db.user.update({
     where: { email: user.email },
-    data: { ...user },
+    data: { ...safeFields, role: nextRole },
   });
 
   await (await clerkClient()).users.updateUserMetadata(response.id, {
     privateMetadata: {
-      role: user.role || "SUBACCOUNT_USER",
+      role: response.role,
     },
   });
 
@@ -420,10 +495,12 @@ export const changeUserPermissions = async (
   subAccountId: string,
   permissions: boolean
 ) => {
+  const { subAccount } = await requireSubAccountAccess(subAccountId);
+  await requireAgencyAccess(subAccount.agencyId, ["AGENCY_OWNER", "AGENCY_ADMIN"]);
   try {
     const response = await db.permissions.upsert({
       where: {
-        id: permissionId,
+        id: permissionId || v4(),
       },
       update: { access: permissions },
       create: { access: permissions, email: userEmail, subAccountId },
@@ -436,6 +513,7 @@ export const changeUserPermissions = async (
 };
 
 export const getSubaccountDetails = async (subaccountId: string) => {
+  await requireSubAccountAccess(subaccountId);
   const response = await db.subAccount.findUnique({
     where: {
       id: subaccountId,
@@ -445,6 +523,8 @@ export const getSubaccountDetails = async (subaccountId: string) => {
 };
 
 export const deletedSubAccount = async (subAccountId: string) => {
+  const { subAccount } = await requireSubAccountAccess(subAccountId);
+  await requireAgencyAccess(subAccount.agencyId, ["AGENCY_OWNER", "AGENCY_ADMIN"]);
   const response = await db.subAccount.delete({
     where: { id: subAccountId },
   });
@@ -453,6 +533,17 @@ export const deletedSubAccount = async (subAccountId: string) => {
 };
 
 export const deleteUser = async (userId: string) => {
+  const target = await db.user.findUnique({
+    where: { id: userId },
+    select: { id: true, agencyId: true, role: true },
+  });
+  if (!target || !target.agencyId) {
+    throw new AuthError("User not found", 404);
+  }
+  await requireAgencyAccess(target.agencyId, ["AGENCY_OWNER", "AGENCY_ADMIN"]);
+  if (target.role === "AGENCY_OWNER") {
+    throw new AuthError("Cannot delete agency owner", 403);
+  }
   await (await clerkClient()).users.updateUserMetadata(userId, {
     privateMetadata: {
       role: undefined,
@@ -464,6 +555,7 @@ export const deleteUser = async (userId: string) => {
 };
 
 export const getUser = async (id: string) => {
+  const { dbUser } = await requireDbUser();
   const user = await db.user.findUnique({
     where: {
       id: id,
@@ -481,6 +573,9 @@ export const getUser = async (id: string) => {
       },
     },
   });
+  if (user && user.id !== dbUser.id && user.agencyId !== dbUser.agencyId) {
+    throw new AuthError("Forbidden: cannot access user outside your agency", 403);
+  }
 
   return user;
 };
@@ -490,6 +585,7 @@ export const sendInvitation = async (
   email: string,
   agencyId: string
 ) => {
+  await requireAgencyAccess(agencyId, ["AGENCY_OWNER", "AGENCY_ADMIN"]);
   const resposne = await db.invitation.create({
     data: { email, agencyId, role },
   });
@@ -512,11 +608,12 @@ export const sendInvitation = async (
 };
 
 export const getMedia = async (subaccountId: string) => {
+  await requireSubAccountAccess(subaccountId);
   const mediafiles = await db.subAccount.findUnique({
     where: {
       id: subaccountId,
     },
-    include: { Media: true },
+    include: { Media: { orderBy: { createdAt: "desc" } } },
   });
   return mediafiles;
 };
@@ -525,6 +622,7 @@ export const createMedia = async (
   subaccountId: string,
   mediaFile: CreateMediaType
 ) => {
+  await requireSubAccountAccess(subaccountId);
   const response = await db.media.create({
     data: {
       link: mediaFile.link,
@@ -537,6 +635,25 @@ export const createMedia = async (
 };
 
 export const deleteMedia = async (mediaId: string) => {
+  const existing = await db.media.findUnique({
+    where: { id: mediaId },
+    select: { id: true, subAccountId: true, link: true },
+  });
+  if (!existing) throw new AuthError("Media not found", 404);
+  await requireSubAccountAccess(existing.subAccountId);
+
+  // Also clean up remote file from UploadThing when applicable
+  const utMatch = existing.link.match(/\/f\/([^/?#]+)/);
+  if (utMatch?.[1]) {
+    try {
+      const { UTApi } = await import("uploadthing/server");
+      const utapi = new UTApi();
+      await utapi.deleteFiles(utMatch[1]);
+    } catch (err) {
+      console.warn("UploadThing remote cleanup skipped:", err);
+    }
+  }
+
   const response = await db.media.delete({
     where: {
       id: mediaId,
@@ -546,6 +663,7 @@ export const deleteMedia = async (mediaId: string) => {
 };
 
 export const getPipelineDetails = async (pipelineId: string) => {
+  await requirePipelineAccess(pipelineId);
   const response = await db.pipeline.findUnique({
     where: {
       id: pipelineId,
@@ -555,6 +673,7 @@ export const getPipelineDetails = async (pipelineId: string) => {
 };
 
 export const getLanesWithTicketAndTags = async (pipelineId: string) => {
+  await requirePipelineAccess(pipelineId);
   const response = await db.lane.findMany({
     where: {
       pipelineId,
@@ -581,6 +700,7 @@ export const upsertFunnel = async (
   funnel: z.infer<typeof CreateFunnelFormSchema> & { liveProducts: string },
   funnelId: string
 ) => {
+  await requireSubAccountAccess(subaccountId);
   const response = await db.funnel.upsert({
     where: { id: funnelId },
     update: funnel,
@@ -597,6 +717,7 @@ export const upsertFunnel = async (
 export const upsertPipeline = async (
   pipeline: Prisma.PipelineUncheckedCreateWithoutLaneInput
 ) => {
+  await requireSubAccountAccess(pipeline.subAccountId);
   const response = await db.pipeline.upsert({
     where: { id: pipeline.id || v4() },
     update: pipeline,
@@ -607,6 +728,7 @@ export const upsertPipeline = async (
 };
 
 export const deletePipeline = async (pipelineId: string) => {
+  await requirePipelineAccess(pipelineId);
   const response = await db.pipeline.delete({
     where: { id: pipelineId },
   });
@@ -614,57 +736,52 @@ export const deletePipeline = async (pipelineId: string) => {
 };
 
 export const updateLanesOrder = async (lanes: Lane[]) => {
-  try {
-    const updateTrans = lanes.map((lane) =>
-      db.lane.update({
-        where: {
-          id: lane.id,
-        },
-        data: {
-          order: lane.order,
-        },
-      })
-    );
-
-    await db.$transaction(updateTrans);
-    console.log("🟢 Done reordered 🟢");
-  } catch (error) {
-    console.log(error, "ERROR UPDATE LANES ORDER");
+  if (lanes.length > 0) {
+    await requirePipelineAccess(lanes[0].pipelineId);
   }
+  const updateTrans = lanes.map((lane) =>
+    db.lane.update({
+      where: {
+        id: lane.id,
+      },
+      data: {
+        order: lane.order,
+      },
+    })
+  );
+
+  await db.$transaction(updateTrans);
 };
 
 export const updateTicketsOrder = async (tickets: Ticket[]) => {
-  try {
-    const updateTrans = tickets.map((ticket) =>
-      db.ticket.update({
-        where: {
-          id: ticket.id,
-        },
-        data: {
-          order: ticket.order,
-          laneId: ticket.laneId,
-        },
-      })
-    );
-
-    await db.$transaction(updateTrans);
-    console.log("🟢 Done reordered 🟢");
-  } catch (error) {
-    console.log(error, "🔴 ERROR UPDATE TICKET ORDER");
+  if (tickets.length > 0) {
+    await requireLaneAccess(tickets[0].laneId);
   }
+  const updateTrans = tickets.map((ticket) =>
+    db.ticket.update({
+      where: {
+        id: ticket.id,
+      },
+      data: {
+        order: ticket.order,
+        laneId: ticket.laneId,
+      },
+    })
+  );
+
+  await db.$transaction(updateTrans);
 };
 
 export const upsertLane = async (lane: Prisma.LaneUncheckedCreateInput) => {
+  await requirePipelineAccess(lane.pipelineId);
   let order: number;
 
   if (!lane.order) {
-    const lanes = await db.lane.findMany({
+    order = await db.lane.count({
       where: {
         pipelineId: lane.pipelineId,
       },
     });
-
-    order = lanes.length;
   } else {
     order = lane.order;
   }
@@ -679,6 +796,7 @@ export const upsertLane = async (lane: Prisma.LaneUncheckedCreateInput) => {
 };
 
 export const deleteLane = async (laneId: string) => {
+  await requireLaneAccess(laneId);
   const resposne = await db.lane.delete({ where: { id: laneId } });
   return resposne;
 };
@@ -730,13 +848,38 @@ export const getSubAccountTeamMembers = async (subaccountId: string) => {
   return subaccountUsersWithAccess;
 };
 
-export const searchContacts = async (searchTerms: string) => {
+export const searchContacts = async (
+  searchTerms: string,
+  subAccountId?: string
+) => {
+  if (subAccountId) {
+    await requireSubAccountAccess(subAccountId);
+    return db.contact.findMany({
+      where: {
+        subAccountId,
+        name: {
+          contains: searchTerms,
+          mode: "insensitive",
+        },
+      },
+      take: 50,
+    });
+  }
+
+  const { dbUser } = await requireDbUser();
+  const allowedSubAccountIds = dbUser.Permissions.filter((p) => p.access).map(
+    (p) => p.subAccountId
+  );
+
   const response = await db.contact.findMany({
     where: {
+      subAccountId: { in: allowedSubAccountIds },
       name: {
         contains: searchTerms,
+        mode: "insensitive",
       },
     },
+    take: 50,
   });
   return response;
 };
@@ -745,12 +888,12 @@ export const upsertTicket = async (
   ticket: Prisma.TicketUncheckedCreateInput,
   tags: Tag[]
 ) => {
+  await requireLaneAccess(ticket.laneId);
   let order: number;
   if (!ticket.order) {
-    const tickets = await db.ticket.findMany({
+    order = await db.ticket.count({
       where: { laneId: ticket.laneId },
     });
-    order = tickets.length;
   } else {
     order = ticket.order;
   }
@@ -773,6 +916,7 @@ export const upsertTicket = async (
 };
 
 export const deleteTicket = async (ticketId: string) => {
+  await requireTicketAccess(ticketId);
   const response = await db.ticket.delete({
     where: {
       id: ticketId,
@@ -786,6 +930,7 @@ export const upsertTag = async (
   subaccountId: string,
   tag: Prisma.TagUncheckedCreateInput
 ) => {
+  await requireSubAccountAccess(subaccountId);
   const response = await db.tag.upsert({
     where: { id: tag.id || v4(), subAccountId: subaccountId },
     update: tag,
@@ -796,6 +941,7 @@ export const upsertTag = async (
 };
 
 export const getTagsForSubaccount = async (subaccountId: string) => {
+  await requireSubAccountAccess(subaccountId);
   const response = await db.subAccount.findUnique({
     where: { id: subaccountId },
     select: { Tags: true },
@@ -804,6 +950,12 @@ export const getTagsForSubaccount = async (subaccountId: string) => {
 };
 
 export const deleteTag = async (tagId: string) => {
+  const tag = await db.tag.findUnique({
+    where: { id: tagId },
+    select: { subAccountId: true },
+  });
+  if (!tag) throw new AuthError("Tag not found", 404);
+  await requireSubAccountAccess(tag.subAccountId);
   const response = await db.tag.delete({ where: { id: tagId } });
   return response;
 };
@@ -811,6 +963,10 @@ export const deleteTag = async (tagId: string) => {
 export const upsertContact = async (
   contact: Prisma.ContactUncheckedCreateInput
 ) => {
+  // Note: public funnel contact forms may create contacts; updates require auth
+  if (contact.id) {
+    await requireSubAccountAccess(contact.subAccountId);
+  }
   const response = await db.contact.upsert({
     where: { id: contact.id || v4() },
     update: contact,
@@ -819,16 +975,43 @@ export const upsertContact = async (
   return response;
 };
 
+export const deleteContact = async (contactId: string) => {
+  const existing = await db.contact.findUnique({
+    where: { id: contactId },
+    select: { id: true, subAccountId: true },
+  });
+  if (!existing) throw new AuthError("Contact not found", 404);
+  await requireSubAccountAccess(existing.subAccountId);
+  return db.contact.delete({ where: { id: contactId } });
+};
+
 export const getFunnels = async (subacountId: string) => {
+  await requireSubAccountAccess(subacountId);
   const funnels = await db.funnel.findMany({
     where: { subAccountId: subacountId },
-    include: { FunnelPages: true },
+    include: {
+      FunnelPages: {
+        select: {
+          id: true,
+          name: true,
+          pathName: true,
+          order: true,
+          visits: true,
+          updatedAt: true,
+          createdAt: true,
+          previewImage: true,
+          funnelId: true,
+        },
+        orderBy: { order: "asc" },
+      },
+    },
   });
 
   return funnels;
 };
 
 export const getFunnel = async (funnelId: string) => {
+  await requireFunnelAccess(funnelId);
   const response = await db.funnel.findUnique({
     where: {
       id: funnelId,
@@ -849,6 +1032,7 @@ export const updateFunnelProducts = async (
   products: string,
   funnelId: string
 ) => {
+  await requireFunnelAccess(funnelId);
   const data = await db.funnel.update({
     where: { id: funnelId },
     data: { liveProducts: products },
@@ -862,6 +1046,7 @@ export const upsertFunnelPage = async (
   funnelId: string
 ) => {
   if (!subaccountId || !funnelId) return;
+  await requireSubAccountAccess(subaccountId);
   const response = await db.funnelPage.upsert({
     where: { id: funnelPage.id || "" },
     update: { ...funnelPage },
@@ -887,6 +1072,7 @@ export const upsertFunnelPage = async (
 };
 
 export const deleteFunnelePage = async (funnelPageId: string) => {
+  await requireFunnelPageAccess(funnelPageId);
   const response = await db.funnelPage.delete({ where: { id: funnelPageId } });
 
   return response;

@@ -29,7 +29,9 @@ export async function POST(req: NextRequest) {
       console.log(
         "🔴 Error Stripe webhook secret or the signature does not exist."
       );
-      return;
+      return new NextResponse("Missing Stripe signature or webhook secret", {
+        status: 400,
+      });
     }
     stripeEvent = stripe.webhooks.constructEvent(body, sig, webhookSecret);
   } catch (error: any) {
@@ -73,21 +75,15 @@ export async function POST(req: NextRequest) {
         switch (stripeEvent.type) {
           case "customer.subscription.created":
           case "customer.subscription.updated":
-            if (subscription.status === "active") {
-              await subscriptionCreated(
-                subscription,
-                subscription.customer as string
-              );
-              console.log("CREATED FROM WEBHOOK 💳", subscription);
-            } else {
-              console.log(
-                "SKIPPED AT CREATED FROM WEBHOOK 💳 because subscription status is not active",
-                subscription
-              );
-              break;
-            }
+          case "customer.subscription.deleted":
+            await subscriptionCreated(
+              subscription,
+              subscription.customer as string
+            );
+            break;
           default:
             console.log("👉🏻 Unhandled relevant event!", stripeEvent.type);
+            break;
         }
       } else {
         console.log(

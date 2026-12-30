@@ -26,41 +26,43 @@ const Page = async (props: {
   const startDate = new Date(`${currentYear}-01-01T00:00:00Z`).getTime() / 1000;
   const endDate = new Date(`${currentYear}-12-31T23:59:59Z`).getTime() / 1000;
 
-  const agencyDetails = await db.agency.findUnique({
-    where: {
-      id: params.agencyId,
-    },
-  });
+  const [agencyDetails, subaccounts] = await Promise.all([
+    db.agency.findUnique({
+      where: {
+        id: params.agencyId,
+      },
+    }),
+    db.subAccount.findMany({
+      where: {
+        agencyId: params.agencyId,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    }),
+  ]);
 
   if (!agencyDetails) return null;
 
-  const subaccounts = await db.subAccount.findMany({
-    where: {
-      agencyId: params.agencyId,
-    },
-    orderBy: {
-      createdAt: "desc",
-    },
-  });
-
   if (agencyDetails.connectAccountId) {
     try {
-      const response = await stripe.accounts.retrieve({
-        stripeAccount: agencyDetails.connectAccountId,
-      });
+      const [response, checkoutSessions] = await Promise.all([
+        stripe.accounts.retrieve({
+          stripeAccount: agencyDetails.connectAccountId,
+        }),
+        stripe.checkout.sessions.list(
+          {
+            created: { gte: startDate, lte: endDate },
+            limit: 100,
+          },
+          { stripeAccount: agencyDetails.connectAccountId }
+        ),
+      ]);
 
       currency =
         response.default_currency?.toUpperCase() === "USD"
           ? "$"
           : `${response.default_currency?.toUpperCase() || "USD"} `;
-
-      const checkoutSessions = await stripe.checkout.sessions.list(
-        {
-          created: { gte: startDate, lte: endDate },
-          limit: 100,
-        },
-        { stripeAccount: agencyDetails.connectAccountId }
-      );
 
       const closed = checkoutSessions.data
         .filter((s) => s.status === "complete")

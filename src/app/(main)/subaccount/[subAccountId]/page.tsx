@@ -26,11 +26,24 @@ const SubaccountPageId = async (props: Props) => {
     status: string | null;
   }[] = [];
 
-  const subaccountDetails = await db.subAccount.findUnique({
-    where: {
-      id: params.subAccountId,
-    },
-  });
+  const [subaccountDetails, funnels] = await Promise.all([
+    db.subAccount.findUnique({
+      where: {
+        id: params.subAccountId,
+      },
+    }),
+    db.funnel.findMany({
+      where: { subAccountId: params.subAccountId },
+      select: {
+        id: true,
+        name: true,
+        subDomainName: true,
+        FunnelPages: {
+          select: { visits: true },
+        },
+      },
+    }),
+  ]);
 
   if (!subaccountDetails) return null;
 
@@ -40,21 +53,22 @@ const SubaccountPageId = async (props: Props) => {
 
   if (subaccountDetails.connectAccountId) {
     try {
-      const response = await stripe.accounts.retrieve({
-        stripeAccount: subaccountDetails.connectAccountId,
-      });
+      const [response, checkoutSessions] = await Promise.all([
+        stripe.accounts.retrieve({
+          stripeAccount: subaccountDetails.connectAccountId,
+        }),
+        stripe.checkout.sessions.list(
+          {
+            created: { gte: startDate, lte: endDate },
+            limit: 100,
+          },
+          { stripeAccount: subaccountDetails.connectAccountId }
+        ),
+      ]);
       currency =
         response.default_currency?.toUpperCase() === "USD"
           ? "$"
           : `${response.default_currency?.toUpperCase() || "USD"} `;
-
-      const checkoutSessions = await stripe.checkout.sessions.list(
-        {
-          created: { gte: startDate, lte: endDate },
-          limit: 100,
-        },
-        { stripeAccount: subaccountDetails.connectAccountId }
-      );
 
       sessions = checkoutSessions.data.map((s) => ({
         id: s.id,
@@ -86,11 +100,6 @@ const SubaccountPageId = async (props: Props) => {
       console.log("Subaccount Stripe metrics skipped:", error);
     }
   }
-
-  const funnels = await db.funnel.findMany({
-    where: { subAccountId: params.subAccountId },
-    include: { FunnelPages: true },
-  });
 
   const funnelMetrics = funnels.map((f) => ({
     id: f.id,

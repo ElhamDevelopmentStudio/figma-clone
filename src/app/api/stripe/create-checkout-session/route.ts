@@ -2,43 +2,68 @@ import { db } from "@/lib/db";
 import { stripe } from "@/lib/stripe";
 import { NextResponse } from "next/server";
 
-export async function POST(req: Request) {
-  const {
-    subAccountConnectAccId,
-    prices,
-    subAccountId,
-  }: {
-    subAccountConnectAccId: string;
-    prices: { recurring: boolean; productId: string }[];
-    subAccountId: string;
-  } = await req.json();
+function resolveAllowedOrigin(origin: string | null): string {
+  const domain = process.env.NEXT_PUBLIC_DOMAIN || "localhost:3000";
+  const scheme = process.env.NEXT_PUBLIC_SCHEME || "http://";
+  const fallback = `${scheme}${domain}`;
+  if (!origin) return fallback;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.host === domain || parsed.host.endsWith(`.${domain}`)) {
+      return origin;
+    }
+  } catch {
+    // ignore malformed origin
+  }
+  return fallback;
+}
 
-  const origin = req.headers.get("origin");
-  if (!subAccountConnectAccId || !prices.length)
-    return new NextResponse("Stripe Account Id or price id is missing", {
-      status: 400,
-    });
+export async function POST(req: Request) {
+  let body: {
+    subAccountConnectAccId?: string;
+    prices?: { recurring: boolean; productId: string }[];
+    subAccountId?: string;
+  };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const { subAccountConnectAccId, prices, subAccountId } = body;
+  const allowedOrigin = resolveAllowedOrigin(req.headers.get("origin"));
+
+  if (!subAccountConnectAccId || !subAccountId || !Array.isArray(prices) || !prices.length) {
+    return NextResponse.json(
+      { error: "Stripe Account Id, subAccountId, or price id is missing" },
+      { status: 400 }
+    );
+  }
+
+  // Verify the connected account belongs to the requested subAccount in DB
+  const subAccount = await db.subAccount.findUnique({
+    where: { id: subAccountId },
+    select: { id: true, connectAccountId: true },
+  });
+  if (!subAccount || subAccount.connectAccountId !== subAccountConnectAccId) {
+    return NextResponse.json(
+      { error: "Connected Stripe account does not match subaccount" },
+      { status: 403 }
+    );
+  }
+
   if (
     !process.env.NEXT_PUBLIC_PLATFORM_SUBSCRIPTION_PERCENT ||
     !process.env.NEXT_PUBLIC_PLATFORM_ONETIME_FEE ||
     !process.env.NEXT_PUBLIC_PLATFORM_AGENY_PERCENT
   ) {
-    console.log("VALUES DONT EXITS");
-    return NextResponse.json({ error: "Fees do not exist" });
+    return NextResponse.json(
+      { error: "Platform fee configuration missing" },
+      { status: 500 }
+    );
   }
 
-  // Not needed unless we want to send payments to this account.
-  //CHALLENGE Transfer money to a connected
-  // const agencyIdConnectedAccountId = await db.subAccount.findUnique({
-  //   where: { id: subaccountId },
-  //   include: { Agency: true },
-  // })
-
   const subscriptionPriceExists = prices.find((price) => price.recurring);
-  // if (!agencyIdConnectedAccountId?.Agency.connectAccountId) {
-  //   console.log('Agency is not connected')
-  //   return NextResponse.json({ error: 'Agency account is not connected' })
-  // }
 
   try {
     const session = await stripe.checkout.sessions.create(
@@ -47,7 +72,6 @@ export async function POST(req: Request) {
           price: price.productId,
           quantity: 1,
         })),
-
         ...(subscriptionPriceExists && {
           subscription_data: {
             metadata: { connectAccountSubscriptions: "true" },
@@ -55,7 +79,6 @@ export async function POST(req: Request) {
               +process.env.NEXT_PUBLIC_PLATFORM_SUBSCRIPTION_PERCENT,
           },
         }),
-
         ...(!subscriptionPriceExists && {
           payment_intent_data: {
             metadata: { connectAccountPayments: "true" },
@@ -63,7 +86,6 @@ export async function POST(req: Request) {
               +process.env.NEXT_PUBLIC_PLATFORM_ONETIME_FEE * 100,
           },
         }),
-
         mode: subscriptionPriceExists ? "subscription" : "payment",
         ui_mode: "embedded",
         redirect_on_completion: "never",
@@ -72,36 +94,34 @@ export async function POST(req: Request) {
     );
 
     return NextResponse.json(
-      {
-        clientSecret: session.client_secret,
-      },
+      { clientSecret: session.client_secret },
       {
         headers: {
-          "Access-Control-Allow-Origin": origin || "*",
-          "Access-Control-Allow-Methods": "GET,OPTIONS,PATCH,DELETE,POST,PUT",
+          "Access-Control-Allow-Origin": allowedOrigin,
+          "Access-Control-Allow-Methods": "GET,OPTIONS,POST",
           "Access-Control-Allow-Headers": "Content-Type, Authorization",
+          Vary: "Origin",
         },
       }
     );
-  } catch (error) {
-    console.log("🔴 Error", error);
-    //@ts-ignore
-    return NextResponse.json({ error: error.message });
+  } catch (error: any) {
+    return NextResponse.json(
+      { error: error?.message || "Failed to create checkout session" },
+      { status: 500 }
+    );
   }
 }
 
 export async function OPTIONS(request: Request) {
-  const allowedOrigin = request.headers.get("origin");
-  const response = new NextResponse(null, {
+  const allowedOrigin = resolveAllowedOrigin(request.headers.get("origin"));
+  return new NextResponse(null, {
     status: 200,
     headers: {
-      "Access-Control-Allow-Origin": allowedOrigin || "*",
-      "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-      "Access-Control-Allow-Headers":
-        "Content-Type, Authorization, X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Date, X-Api-Version",
+      "Access-Control-Allow-Origin": allowedOrigin,
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
       "Access-Control-Max-Age": "86400",
+      Vary: "Origin",
     },
   });
-
-  return response;
 }

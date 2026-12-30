@@ -11,6 +11,7 @@ import {
   verifyAndAcceptInvitation,
 } from "@/lib/queries";
 import { currentUser } from "@clerk/nextjs/server";
+import { Role } from "@prisma/client";
 import { redirect } from "next/navigation";
 import React from "react";
 
@@ -37,6 +38,10 @@ const layout = async (props: Props) => {
     return redirect("/agency");
   }
 
+  if (agencyId !== params.agencyId) {
+    return <Unauthorized />;
+  }
+
   if (
     user.privateMetadata.role !== "AGENCY_OWNER" &&
     user.privateMetadata.role !== "AGENCY_ADMIN"
@@ -52,7 +57,10 @@ const layout = async (props: Props) => {
       <div className="h-screen overflow-hidden">
         <Sidebar id={params.agencyId} type="agency" />
         <AppShellMain>
-          <InfoBar notifications={allNoti} role={allNoti.User?.role} />
+          <InfoBar
+            notifications={allNoti}
+            role={user.privateMetadata.role as Role}
+          />
           <div className="relative flex-1 overflow-hidden">
             <BlurPage>{children}</BlurPage>
           </div>

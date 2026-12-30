@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { AuthError, requireAgencyAccess } from "@/lib/auth-guards";
 import { stripe } from "@/lib/stripe";
 import { NextResponse } from "next/server";
 
@@ -14,6 +15,20 @@ export async function POST(req: Request) {
     where: { customerId },
     include: { Subscription: true },
   });
+
+  if (!subscriptionExists) {
+    return new NextResponse("Agency not found", { status: 404 });
+  }
+
+  try {
+    await requireAgencyAccess(subscriptionExists.id, [
+      "AGENCY_OWNER",
+      "AGENCY_ADMIN",
+    ]);
+  } catch (err) {
+    const status = err instanceof AuthError ? err.status : 403;
+    return new NextResponse("Forbidden", { status });
+  }
 
   try {
     if (

@@ -28,7 +28,7 @@ const SubAccountLayout = async (props: Props) => {
   } = props;
 
   const agencyId = await verifyAndAcceptInvitation();
-  if (agencyId) <Unauthorized />;
+  if (!agencyId) return <Unauthorized />;
 
   const user = await currentUser();
 

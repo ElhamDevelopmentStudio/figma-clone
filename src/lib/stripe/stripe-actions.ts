@@ -2,6 +2,27 @@
 import Stripe from "stripe";
 import { db } from "../db";
 import { stripe } from ".";
+import { AuthError, requireAgencyAccess, requireSubAccountAccess } from "../auth-guards";
+
+async function requireConnectAccountAccess(stripeAccount: string) {
+  const sub = await db.subAccount.findFirst({
+    where: { connectAccountId: stripeAccount },
+    select: { id: true },
+  });
+  if (sub) {
+    await requireSubAccountAccess(sub.id);
+    return;
+  }
+  const agency = await db.agency.findFirst({
+    where: { connectAccountId: stripeAccount },
+    select: { id: true },
+  });
+  if (agency) {
+    await requireAgencyAccess(agency.id);
+    return;
+  }
+  throw new AuthError("Connected Stripe account not found", 403);
+}
 
 export const subscriptionCreated = async (
   subscription: Stripe.Subscription,
@@ -46,6 +67,7 @@ export const subscriptionCreated = async (
 };
 
 export const getConnectAccountProducts = async (stripeAccount: string) => {
+  await requireConnectAccountAccess(stripeAccount);
   const products = await stripe.products.list(
     {
       active: true,
@@ -76,6 +98,7 @@ export const createConnectAccountProduct = async ({
   interval?: "month" | "year";
   imageUrl?: string;
 }) => {
+  await requireConnectAccountAccess(stripeAccount);
   const unitAmount = Math.round(amountInDollars * 100);
   if (!Number.isFinite(unitAmount) || unitAmount < 50) {
     throw new Error("Price must be at least $0.50");
@@ -112,6 +135,7 @@ export const archiveConnectAccountProduct = async (
   stripeAccount: string,
   productId: string
 ) => {
+  await requireConnectAccountAccess(stripeAccount);
   await stripe.products.update(
     productId,
     { active: false },

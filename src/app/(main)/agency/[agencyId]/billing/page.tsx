@@ -25,26 +25,29 @@ type Props = {
 
 const BillingPage = async (props: Props) => {
   const params = await props.params;
-  // WIP: Create the addOn Products
-  const addOns = await stripe.products.list({
-    ids: addOnProducts.map((product) => product.id),
-    expand: ["data.default_price"],
-  });
-
-  const agencySubscription = await db.agency.findUnique({
-    where: {
-      id: params.agencyId,
-    },
-    select: {
-      customerId: true,
-      Subscription: true,
-    },
-  });
-
-  const prices = await stripe.prices.list({
-    product: process.env.NEXT_PLURA_PRODUCT_ID,
-    active: true,
-  });
+  const [addOns, agencySubscription, prices] = await Promise.all([
+    stripe.products
+      .list({
+        ids: addOnProducts.map((product) => product.id),
+        expand: ["data.default_price"],
+      })
+      .catch(() => ({ data: [] as any[] })),
+    db.agency.findUnique({
+      where: {
+        id: params.agencyId,
+      },
+      select: {
+        customerId: true,
+        Subscription: true,
+      },
+    }),
+    stripe.prices
+      .list({
+        product: process.env.NEXT_PLURA_PRODUCT_ID,
+        active: true,
+      })
+      .catch(() => ({ data: [] as any[] })),
+  ]);
 
   const currentPlanDetails = pricingCards.find(
     (c) => c.priceId === agencySubscription?.Subscription?.priceId

@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { constructMetadata } from "@/lib/utils";
 import { currentUser } from "@clerk/nextjs/server";
 import React from "react";
+import AuditAndRbacPanel from "./_components/AuditAndRbacPanel";
 
 type Props = {
   params: Promise<{
@@ -20,28 +21,38 @@ const SettingsPage = async (props: Props) => {
     return null;
   }
 
-  const userDetails = await db.user.findUnique({
-    where: { email: authUser.emailAddresses[0].emailAddress },
-  });
+  const [userDetails, agencyDetails, notifications] = await Promise.all([
+    db.user.findUnique({
+      where: { email: authUser.emailAddresses[0].emailAddress },
+    }),
+    db.agency.findUnique({
+      where: {
+        id: params.agencyId,
+      },
+      include: {
+        SubAccount: true,
+      },
+    }),
+    db.notification.findMany({
+      where: { agencyId: params.agencyId },
+      include: { User: { select: { name: true, role: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    }),
+  ]);
 
-  if (!userDetails) {
-    return null;
-  }
-
-  const agencyDetails = await db.agency.findUnique({
-    where: {
-      id: params.agencyId,
-    },
-    include: {
-      SubAccount: true,
-    },
-  });
-
-  if (!agencyDetails) {
+  if (!userDetails || !agencyDetails) {
     return null;
   }
 
   const subAccounts = agencyDetails.SubAccount;
+  const auditLogs = notifications.map((n) => ({
+    id: n.id,
+    message: n.notification,
+    actorName: n.User?.name || "System",
+    actorRole: n.User?.role || "SYSTEM",
+    createdAt: n.createdAt.toLocaleString(),
+  }));
 
   return (
     <PageContainer className="max-w-4xl pb-12">
@@ -57,6 +68,9 @@ const SettingsPage = async (props: Props) => {
           <TabsTrigger value="account" className="h-7 px-3 text-xs">
             Your Account
           </TabsTrigger>
+          <TabsTrigger value="rbac" className="h-7 px-3 text-xs">
+            RBAC &amp; Audit Log
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="agency" className="mt-0">
           <AgencyDetails data={agencyDetails} />
@@ -68,6 +82,9 @@ const SettingsPage = async (props: Props) => {
             subAccounts={subAccounts}
             userData={userDetails}
           />
+        </TabsContent>
+        <TabsContent value="rbac" className="mt-0">
+          <AuditAndRbacPanel auditLogs={auditLogs} />
         </TabsContent>
       </Tabs>
     </PageContainer>
