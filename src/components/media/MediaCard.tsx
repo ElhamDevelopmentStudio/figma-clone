@@ -52,6 +52,7 @@ const MediaCard = ({ file }: Props) => {
             <Dialog.Portal>
               <Dialog.Overlay className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm" />
               <Dialog.Content className="fixed inset-4 z-50 m-auto flex max-h-[85vh] max-w-4xl items-center justify-center rounded-xl border border-border/60 bg-card p-3 shadow-2xl">
+                <Dialog.Title className="sr-only">{file.name}</Dialog.Title>
                 <div className="relative h-full w-full min-h-[300px]">
                   <Image
                     src={file.link}
@@ -125,17 +126,22 @@ const MediaCard = ({ file }: Props) => {
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             onClick={async () => {
               setLoading(true);
-              const response = await deleteMedia(file.id);
-              await saveActivityLogsNotification({
-                agencyId: undefined,
-                description: `Deleted a media file | ${response?.name}`,
-                subAccountId: response.subAccountId,
-              });
-              toast("Deleted file", {
-                description: "Successfully removed the media asset.",
-              });
-              setLoading(false);
-              router.refresh();
+              try {
+                const response = await deleteMedia(file.id);
+                await saveActivityLogsNotification({
+                  agencyId: undefined,
+                  description: `Deleted a media file | ${response?.name}`,
+                  subAccountId: response.subAccountId,
+                });
+                toast.success("Deleted file", {
+                  description: "Successfully removed the media asset.",
+                });
+                router.refresh();
+              } catch {
+                toast.error("Could not delete file");
+              } finally {
+                setLoading(false);
+              }
             }}
           >
             Delete

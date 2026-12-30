@@ -22,17 +22,15 @@ type Props = {
 
 const PipelinesIdPage = async (props: Props) => {
   const params = await props.params;
-  const pipelineDetails = await getPipelineDetails(params.pipelineId);
-  if (!pipelineDetails)
+  const [pipelineDetails, pipelines, lanes] = await Promise.all([
+    getPipelineDetails(params.pipelineId),
+    db.pipeline.findMany({
+      where: { subAccountId: params.subAccountId },
+    }),
+    getLanesWithTicketAndTags(params.pipelineId) as Promise<LaneDetails[]>,
+  ]);
+  if (!pipelineDetails || pipelineDetails.subAccountId !== params.subAccountId)
     return redirect(`/subaccount/${params.subAccountId}/pipelines`);
-
-  const pipelines = await db.pipeline.findMany({
-    where: { subAccountId: params.subAccountId },
-  });
-
-  const lanes = (await getLanesWithTicketAndTags(
-    params.pipelineId
-  )) as LaneDetails[];
 
   return (
     <BlurPage>

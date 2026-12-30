@@ -1,19 +1,34 @@
 "use client";
 
 import LaneForm from "@/components/forms/LaneForm";
+import TicketForm from "@/components/forms/TicketForm";
 import CustomModal from "@/components/global/CustomModal";
 import { Button } from "@/components/ui/button";
+import { triggerSubaccountAutomationsAction } from "@/lib/automations/actions";
 import {
   LaneDetails,
   PipelineDetailsWithLanesCardsTagsTickets,
   TicketAndTags,
 } from "@/lib/types";
 import { useModal } from "@/providers/ModalProvider";
+import {
+  DndContext,
+  DragEndEvent,
+  PointerSensor,
+  closestCorners,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  horizontalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { Lane, Ticket } from "@prisma/client";
 import { Flag, Kanban, List, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useState } from "react";
-import { DragDropContext, Droppable, DropResult } from "react-beautiful-dnd";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import PipelineLane from "./PipelineLane";
 
@@ -25,6 +40,11 @@ type Props = {
   updateLanesOrder: (lanes: Lane[]) => Promise<void>;
   updateTicketsOrder: (tickets: Ticket[]) => Promise<void>;
 };
+
+const USD_FORMATTER = new Intl.NumberFormat(undefined, {
+  style: "currency",
+  currency: "USD",
+});
 
 const LANE_COLORS = [
   "#10b981",
@@ -45,21 +65,22 @@ const PipelineView = ({
 }: Props) => {
   const { setOpen } = useModal();
   const router = useRouter();
-  const [allLanes, setAllLanes] = useState<LaneDetails[]>([]);
+  const [allLanes, setAllLanes] = useState<LaneDetails[]>(lanes);
   const [displayMode, setDisplayMode] = useState<"board" | "list">("board");
   const [laneFilter, setLaneFilter] = useState<string>("all");
 
-  const ticketsFromAllLanes: TicketAndTags[] = [];
-  lanes.forEach((item) => {
-    item.Tickets.forEach((i) => {
-      ticketsFromAllLanes.push(i);
-    });
-  });
-  const [allTickets, setAllTickets] = useState(ticketsFromAllLanes);
+  const [allTickets, setAllTickets] = useState<TicketAndTags[]>(() =>
+    lanes.flatMap((item) => item.Tickets)
+  );
 
   useEffect(() => {
     setAllLanes(lanes);
+    setAllTickets(lanes.flatMap((item) => item.Tickets));
   }, [lanes]);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
+  );
 
   const totalPipelineValue = useMemo(() => {
     return allLanes.reduce(
@@ -93,80 +114,162 @@ const PipelineView = ({
     );
   };
 
-  const onDragEnd = (dropResult: DropResult) => {
-    const { destination, source, type } = dropResult;
-    if (
-      !destination ||
-      (destination.droppableId === source.droppableId &&
-        destination.index === source.index)
-    ) {
+  const handleOpenTicketModal = (ticket: TicketAndTags) => {
+    setOpen(
+      <CustomModal title="Update Ticket Details" subheading="">
+        <TicketForm
+          getNewTicket={() => router.refresh()}
+          laneId={ticket.laneId}
+          subaccountId={subaccountId}
+        />
+      </CustomModal>,
+      async () => ({ ticket })
+    );
+  };
+
+  const onDragEnd = async (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+
+    const activeId = String(active.id);
+    const overId = String(over.id);
+
+    // 1. Lane reorder
+    if (activeId.startsWith("lane:")) {
+      const srcLaneId = activeId.replace("lane:", "");
+      const dstLaneId = overId
+        .replace("lane:", "")
+        .replace("lane-drop:", "");
+      const oldIdx = allLanes.findIndex((l) => l.id === srcLaneId);
+      let newIdx = allLanes.findIndex((l) => l.id === dstLaneId);
+      if (newIdx === -1 && overId.startsWith("ticket:")) {
+        const ticketId = overId.replace("ticket:", "");
+        newIdx = allLanes.findIndex((l) =>
+          l.Tickets.some((t) => t.id === ticketId)
+        );
+      }
+      if (oldIdx === -1 || newIdx === -1 || oldIdx === newIdx) return;
+
+      const prevLanes = allLanes;
+      const reordered = arrayMove(allLanes, oldIdx, newIdx).map((lane, idx) => ({
+        ...lane,
+        order: idx,
+      }));
+      setAllLanes(reordered);
+      try {
+        await updateLanesOrder(reordered);
+      } catch {
+        setAllLanes(prevLanes);
+        toast.error("Failed to reorder lanes");
+      }
       return;
     }
 
-    switch (type) {
-      case "lane": {
-        const newLanes = [...allLanes]
-          .toSpliced(source.index, 1)
-          .toSpliced(destination.index, 0, allLanes[source.index])
-          .map((lane, idx) => ({ ...lane, order: idx }));
+    // 2. Ticket reorder / cross-lane move
+    if (activeId.startsWith("ticket:")) {
+      const ticketId = activeId.replace("ticket:", "");
+      const originLaneIdx = allLanes.findIndex((l) =>
+        l.Tickets.some((t) => t.id === ticketId)
+      );
+      if (originLaneIdx === -1) return;
 
-        setAllLanes(newLanes);
-        updateLanesOrder(newLanes);
-        break;
+      let destLaneIdx = -1;
+      let destTicketIdx = -1;
+
+      if (overId.startsWith("ticket:")) {
+        const overTicketId = overId.replace("ticket:", "");
+        destLaneIdx = allLanes.findIndex((l) =>
+          l.Tickets.some((t) => t.id === overTicketId)
+        );
+        if (destLaneIdx !== -1) {
+          destTicketIdx = allLanes[destLaneIdx].Tickets.findIndex(
+            (t) => t.id === overTicketId
+          );
+        }
+      } else if (overId.startsWith("lane-drop:") || overId.startsWith("lane:")) {
+        const dstLaneId = overId
+          .replace("lane-drop:", "")
+          .replace("lane:", "");
+        destLaneIdx = allLanes.findIndex((l) => l.id === dstLaneId);
+        if (destLaneIdx !== -1) {
+          destTicketIdx = allLanes[destLaneIdx].Tickets.length;
+        }
       }
 
-      case "ticket": {
-        const newLanes = [...allLanes];
-        const originLane = newLanes.find(
-          (lane) => lane.id === source.droppableId
-        );
-        const destinationLane = newLanes.find(
-          (lane) => lane.id === destination.droppableId
-        );
+      if (destLaneIdx === -1) return;
 
-        if (!originLane || !destinationLane) return;
+      const prevLanes = allLanes;
+      const nextLanes = allLanes.map((l) => ({
+        ...l,
+        Tickets: [...l.Tickets],
+      }));
 
-        if (source.droppableId === destination.droppableId) {
-          const newOrderedTickets = [...originLane.Tickets]
-            .toSpliced(source.index, 1)
-            .toSpliced(destination.index, 0, originLane.Tickets[source.index])
-            .map((item, idx) => ({ ...item, order: idx }));
-          originLane.Tickets = newOrderedTickets;
-          setAllLanes(newLanes);
-          updateTicketsOrder(newOrderedTickets);
-          router.refresh();
-        } else {
-          const [currentTicket] = originLane.Tickets.splice(source.index, 1);
-          originLane.Tickets.forEach((ticket, idx) => {
-            ticket.order = idx;
-          });
-          destinationLane.Tickets.splice(destination.index, 0, {
-            ...currentTicket,
-            laneId: destination.droppableId,
-          });
-          destinationLane.Tickets.forEach((ticket, idx) => {
-            ticket.order = idx;
-          });
-          setAllLanes(newLanes);
-          updateTicketsOrder([
-            ...destinationLane.Tickets,
-            ...originLane.Tickets,
-          ]);
-          router.refresh();
+      const originLane = nextLanes[originLaneIdx];
+      const destLane = nextLanes[destLaneIdx];
+      const srcIdx = originLane.Tickets.findIndex((t) => t.id === ticketId);
+      if (srcIdx === -1) return;
+
+      if (originLaneIdx === destLaneIdx) {
+        const targetIdx = Math.min(destTicketIdx, originLane.Tickets.length - 1);
+        if (srcIdx === targetIdx) return;
+        originLane.Tickets = arrayMove(originLane.Tickets, srcIdx, targetIdx).map(
+          (t, idx) => ({ ...t, order: idx })
+        );
+        setAllLanes(nextLanes);
+        try {
+          await updateTicketsOrder(originLane.Tickets);
+        } catch {
+          setAllLanes(prevLanes);
+          toast.error("Failed to save ticket order");
         }
-        break;
+      } else {
+        const [movedTicket] = originLane.Tickets.splice(srcIdx, 1);
+        const updatedMoved = { ...movedTicket, laneId: destLane.id };
+        const insertAt = Math.max(0, Math.min(destTicketIdx, destLane.Tickets.length));
+        destLane.Tickets.splice(insertAt, 0, updatedMoved);
+
+        originLane.Tickets = originLane.Tickets.map((t, idx) => ({
+          ...t,
+          order: idx,
+        }));
+        destLane.Tickets = destLane.Tickets.map((t, idx) => ({
+          ...t,
+          order: idx,
+        }));
+
+        setAllLanes(nextLanes);
+        try {
+          await updateTicketsOrder([...destLane.Tickets, ...originLane.Tickets]);
+          // Fire TICKET_MOVED automations asynchronously
+          triggerSubaccountAutomationsAction({
+            subAccountId: subaccountId,
+            triggerType: "TICKET_MOVED",
+            payload: {
+              ticketId: updatedMoved.id,
+              ticketName: updatedMoved.name,
+              value: Number(updatedMoved.value) || 0,
+              fromLaneId: originLane.id,
+              fromLaneName: originLane.name,
+              toLaneId: destLane.id,
+              toLaneName: destLane.name,
+              customerEmail: updatedMoved.Customer?.email || "",
+              customerName: updatedMoved.Customer?.name || "",
+            },
+          }).catch(() => {});
+        } catch {
+          setAllLanes(prevLanes);
+          toast.error("Failed to move ticket");
+        }
       }
     }
   };
 
-  const fmtCurrency = (val: number) =>
-    new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency: "USD",
-    }).format(val);
-
   return (
-    <DragDropContext onDragEnd={onDragEnd}>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCorners}
+      onDragEnd={onDragEnd}
+    >
       <div className="space-y-4">
         {/* Toolbar */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -175,7 +278,7 @@ const PipelineView = ({
               {pipelineDetails?.name}
             </h1>
             <span className="rounded-full border border-border/70 bg-background px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
-              {allLanes.length} lanes · {fmtCurrency(totalPipelineValue)}
+              {allLanes.length} lanes · {USD_FORMATTER.format(totalPipelineValue)}
             </span>
           </div>
 
@@ -221,37 +324,27 @@ const PipelineView = ({
         </div>
 
         {displayMode === "board" ? (
-          <Droppable
-            droppableId="lanes"
-            type="lane"
-            direction="horizontal"
-            key="lanes"
+          <SortableContext
+            items={allLanes.map((l) => `lane:${l.id}`)}
+            strategy={horizontalListSortingStrategy}
           >
-            {(provided) => (
-              <div
-                className="flex items-start gap-4 overflow-x-auto pb-4"
-                {...provided.droppableProps}
-                ref={provided.innerRef}
-              >
-                {allLanes.map((lane, index) => (
-                  <PipelineLane
-                    allTickets={allTickets}
-                    setAllTickets={setAllTickets}
-                    subaccountId={subaccountId}
-                    pipelineId={pipelineId}
-                    tickets={lane.Tickets}
-                    laneDetails={lane}
-                    index={index}
-                    key={lane.id}
-                  />
-                ))}
-                {provided.placeholder}
-              </div>
-            )}
-          </Droppable>
+            <div className="flex items-start gap-4 overflow-x-auto pb-4">
+              {allLanes.map((lane, index) => (
+                <PipelineLane
+                  allTickets={allTickets}
+                  setAllTickets={setAllTickets}
+                  subaccountId={subaccountId}
+                  pipelineId={pipelineId}
+                  tickets={lane.Tickets}
+                  laneDetails={lane}
+                  index={index}
+                  key={lane.id}
+                />
+              ))}
+            </div>
+          </SortableContext>
         ) : (
           <div className="space-y-3">
-            {/* Stage filter pills */}
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
@@ -292,9 +385,11 @@ const PipelineView = ({
               {listRows.length > 0 ? (
                 <div className="divide-y divide-border/50">
                   {listRows.map(({ ticket, laneName, laneColor }) => (
-                    <div
+                    <button
+                      type="button"
                       key={ticket.id}
-                      className="flex items-center justify-between gap-4 px-4 py-3 text-xs hover:bg-muted/20"
+                      onClick={() => handleOpenTicketModal(ticket)}
+                      className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left text-xs transition-colors hover:bg-muted/30"
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <span
@@ -312,9 +407,9 @@ const PipelineView = ({
                         </div>
                       </div>
                       <span className="shrink-0 font-mono text-xs font-semibold text-primary tabular-nums">
-                        {fmtCurrency(Number(ticket.value) || 0)}
+                        {USD_FORMATTER.format(Number(ticket.value) || 0)}
                       </span>
-                    </div>
+                    </button>
                   ))}
                 </div>
               ) : (
@@ -346,7 +441,7 @@ const PipelineView = ({
           </div>
         )}
       </div>
-    </DragDropContext>
+    </DndContext>
   );
 };
 

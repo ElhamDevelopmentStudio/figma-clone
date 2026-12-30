@@ -1,7 +1,8 @@
+"use client";
+
 import TicketForm from "@/components/forms/TicketForm";
 import CustomModal from "@/components/global/CustomModal";
 import TagComponent from "@/components/global/Tag";
-import LinkIcon from "@/components/icons/link";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,14 +35,37 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from "@/components/ui/hover-card";
-import { toast } from "@/components/ui/use-toast";
 import { deleteTicket, saveActivityLogsNotification } from "@/lib/queries";
 import { TicketWithTags } from "@/lib/types";
 import { useModal } from "@/providers/ModalProvider";
-import { Contact2, Edit, MoreHorizontalIcon, Trash, User2 } from "lucide-react";
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import {
+  Contact2,
+  Edit,
+  Link2,
+  MoreHorizontalIcon,
+  Trash,
+  User2,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import React, { Dispatch, SetStateAction } from "react";
-import { Draggable } from "react-beautiful-dnd";
+import { toast } from "sonner";
+
+const USD_FORMATTER = new Intl.NumberFormat(undefined, {
+  style: "currency",
+  currency: "USD",
+});
+
+function getInitials(name?: string | null) {
+  if (!name) return "";
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || "")
+    .join("");
+}
 
 type Props = {
   setAllTickets: Dispatch<SetStateAction<TicketWithTags>>;
@@ -53,22 +77,35 @@ type Props = {
 
 const PipelineTicket = ({
   allTickets,
-  index,
   setAllTickets,
   subaccountId,
   ticket,
 }: Props) => {
   const router = useRouter();
-  const { setOpen, data } = useModal();
+  const { setOpen } = useModal();
 
-  const editNewTicket = (ticket: TicketWithTags[0]) => {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id: `ticket:${ticket.id}`,
+    data: { type: "ticket", ticket, laneId: ticket.laneId },
+  });
+
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.65 : 1,
+    zIndex: isDragging ? 50 : undefined,
+  };
+
+  const editNewTicket = (updated: TicketWithTags[0]) => {
     setAllTickets((tickets) =>
-      allTickets.map((t) => {
-        if (t.id === ticket.id) {
-          return ticket;
-        }
-        return t;
-      })
+      tickets.map((t) => (t.id === updated.id ? updated : t))
     );
   };
 
@@ -81,9 +118,7 @@ const PipelineTicket = ({
           subaccountId={subaccountId}
         />
       </CustomModal>,
-      async () => {
-        return { ticket: ticket };
-      }
+      async () => ({ ticket })
     );
   };
 
@@ -91,185 +126,175 @@ const PipelineTicket = ({
     try {
       setAllTickets((tickets) => tickets.filter((t) => t.id !== ticket.id));
       const response = await deleteTicket(ticket.id);
-      toast({
-        title: "Deleted",
-        description: "Deleted ticket from lane.",
-      });
-
+      toast.success("Deleted ticket from lane.");
       await saveActivityLogsNotification({
         agencyId: undefined,
         description: `Deleted a ticket | ${response?.name}`,
         subAccountId: subaccountId,
       });
-
       router.refresh();
     } catch (error) {
-      toast({
-        variant: "destructive",
-        title: "Oppse!",
-        description: "Could not delete the ticket.",
-      });
-      console.log(error);
+      toast.error("Could not delete the ticket.");
+      console.error(error);
     }
   };
+
+  const createdLabel = ticket.createdAt
+    ? new Date(ticket.createdAt).toLocaleDateString()
+    : "";
+
   return (
-    <Draggable draggableId={ticket.id.toString()} index={index}>
-      {(provided, snapshot) => {
-        if (snapshot.isDragging) {
-          const offset = { x: 300, y: 20 };
-          //@ts-ignore
-          const x = provided.draggableProps.style?.left - offset.x;
-          //@ts-ignore
-          const y = provided.draggableProps.style?.top - offset.y;
-          //@ts-ignore
-          provided.draggableProps.style = {
-            ...provided.draggableProps.style,
-            top: y,
-            left: x,
-          };
-        }
-        return (
-          <div
-            {...provided.draggableProps}
-            {...provided.dragHandleProps}
-            ref={provided.innerRef}
-          >
-            <AlertDialog>
-              <DropdownMenu>
-                <Card className="my-4 dark:bg-slate-900 bg-white shadow-none transition-all">
-                  <CardHeader className="p-[12px]">
-                    <CardTitle className="flex items-center justify-between">
-                      <span className="text-lg w-full">{ticket.name}</span>
-                      <DropdownMenuTrigger>
-                        <MoreHorizontalIcon className="text-muted-foreground" />
-                      </DropdownMenuTrigger>
-                    </CardTitle>
-                    <span className="text-muted-foreground text-xs">
-                      {new Date().toLocaleDateString()}
-                    </span>
-                    <div className="flex items-center flex-wrap gap-2">
-                      {ticket.Tags.map((tag) => (
-                        <TagComponent
-                          key={tag.id}
-                          title={tag.name}
-                          colorName={tag.color}
-                        />
-                      ))}
+    <div
+      ref={setNodeRef}
+      style={style}
+      {...attributes}
+      {...listeners}
+      data-ticket-id={ticket.id}
+    >
+      <AlertDialog>
+        <DropdownMenu>
+          <Card className="my-3 bg-card shadow-none transition-all hover:border-primary/40">
+            <CardHeader className="p-3 space-y-2">
+              <CardTitle className="flex items-center justify-between gap-2 text-sm font-medium">
+                <span className="truncate">{ticket.name}</span>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="Ticket options"
+                    className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  >
+                    <MoreHorizontalIcon className="h-4 w-4" />
+                  </button>
+                </DropdownMenuTrigger>
+              </CardTitle>
+              <span className="text-[11px] text-muted-foreground">
+                {createdLabel}
+              </span>
+              {ticket.Tags.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {ticket.Tags.map((tag) => (
+                    <TagComponent
+                      key={tag.id}
+                      title={tag.name}
+                      colorName={tag.color}
+                    />
+                  ))}
+                </div>
+              )}
+              {ticket.description && (
+                <CardDescription className="line-clamp-2 text-xs">
+                  {ticket.description}
+                </CardDescription>
+              )}
+              {ticket.Customer && (
+                <HoverCard>
+                  <HoverCardTrigger asChild>
+                    <div className="flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-muted-foreground transition-colors hover:bg-muted">
+                      <Link2 className="h-3.5 w-3.5" />
+                      <span className="text-[11px] font-medium">
+                        {ticket.Customer.name}
+                      </span>
                     </div>
-                    <CardDescription className="w-full ">
-                      {ticket.description}
-                    </CardDescription>
-                    <HoverCard>
-                      <HoverCardTrigger asChild>
-                        <div className="p-2 text-muted-foreground flex gap-2 hover:bg-muted transition-all rounded-lg cursor-pointer items-center">
-                          <LinkIcon />
-                          <span className="text-xs font-bold">CONTACT</span>
-                        </div>
-                      </HoverCardTrigger>
-                      <HoverCardContent side="right" className="w-fit">
-                        <div className="flex justify-between space-x-4">
-                          <Avatar>
-                            <AvatarImage />
-                            <AvatarFallback className="bg-primary">
-                              {ticket.Customer?.name.slice(0, 2).toUpperCase()}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div className="space-y-1">
-                            <h4 className="text-sm font-semibold">
-                              {ticket.Customer?.name}
-                            </h4>
-                            <p className="text-sm text-muted-foreground">
-                              {ticket.Customer?.email}
-                            </p>
-                            <div className="flex items-center pt-2">
-                              <Contact2 className="mr-2 h-4 w-4 opacity-70" />
-                              <span className="text-xs text-muted-foreground">
-                                Joined{" "}
-                                {ticket.Customer?.createdAt.toLocaleDateString()}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </HoverCardContent>
-                    </HoverCard>
-                  </CardHeader>
-                  <CardFooter className="m-0 p-2 border-t-[1px] border-muted-foreground/20 flex items-center justify-between">
-                    <div className="flex item-center gap-2">
-                      <Avatar className="w-8 h-8">
-                        <AvatarImage
-                          alt="contact"
-                          src={ticket.Assigned?.avatarUrl}
-                        />
-                        <AvatarFallback className="bg-primary text-sm text-white">
-                          {ticket.Assigned?.name}
-                          {!ticket.assignedUserId && <User2 size={14} />}
+                  </HoverCardTrigger>
+                  <HoverCardContent side="right" className="w-fit">
+                    <div className="flex justify-between space-x-3">
+                      <Avatar>
+                        <AvatarImage />
+                        <AvatarFallback className="bg-primary text-primary-foreground text-xs">
+                          {getInitials(ticket.Customer.name)}
                         </AvatarFallback>
                       </Avatar>
-                      <div className="flex flex-col justify-center">
-                        <span className="text-sm text-muted-foreground">
-                          {ticket.assignedUserId
-                            ? "Assigned to"
-                            : "Not Assigned"}
-                        </span>
-                        {ticket.assignedUserId && (
-                          <span className="text-xs w-28  overflow-ellipsis overflow-hidden whitespace-nowrap text-muted-foreground">
-                            {ticket.Assigned?.name}
+                      <div className="space-y-1">
+                        <h4 className="text-sm font-semibold">
+                          {ticket.Customer.name}
+                        </h4>
+                        <p className="text-xs text-muted-foreground">
+                          {ticket.Customer.email}
+                        </p>
+                        <div className="flex items-center pt-1">
+                          <Contact2 className="mr-1.5 h-3.5 w-3.5 opacity-70" />
+                          <span className="text-[11px] text-muted-foreground">
+                            Joined{" "}
+                            {new Date(
+                              ticket.Customer.createdAt
+                            ).toLocaleDateString()}
                           </span>
-                        )}
+                        </div>
                       </div>
                     </div>
-                    <span className="text-sm font-bold">
-                      {!!ticket.value &&
-                        new Intl.NumberFormat(undefined, {
-                          style: "currency",
-                          currency: "USD",
-                        }).format(+ticket.value)}
+                  </HoverCardContent>
+                </HoverCard>
+              )}
+            </CardHeader>
+            <CardFooter className="m-0 flex items-center justify-between border-t border-border/60 p-2.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <Avatar className="h-7 w-7">
+                  <AvatarImage
+                    alt={ticket.Assigned?.name || "Assignee"}
+                    src={ticket.Assigned?.avatarUrl}
+                  />
+                  <AvatarFallback className="bg-primary text-[11px] text-primary-foreground">
+                    {ticket.Assigned?.name ? (
+                      getInitials(ticket.Assigned.name)
+                    ) : (
+                      <User2 size={13} />
+                    )}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex min-w-0 flex-col">
+                  <span className="text-[10px] text-muted-foreground">
+                    {ticket.assignedUserId ? "Assigned to" : "Unassigned"}
+                  </span>
+                  {ticket.assignedUserId && (
+                    <span className="truncate text-xs text-foreground">
+                      {ticket.Assigned?.name}
                     </span>
-                  </CardFooter>
-                  <DropdownMenuContent>
-                    <DropdownMenuLabel>Options</DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    <AlertDialogTrigger>
-                      <DropdownMenuItem className="flex items-center gap-2">
-                        <Trash size={15} />
-                        Delete Ticket
-                      </DropdownMenuItem>
-                    </AlertDialogTrigger>
-                    <DropdownMenuItem
-                      className="flex items-center gap-2"
-                      onClick={handleClickEdit}
-                    >
-                      <Edit size={15} />
-                      Edit Ticket
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </Card>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>
-                      Are you absolutely sure?
-                    </AlertDialogTitle>
-                    <AlertDialogDescription>
-                      This action cannot be undone. This will permanently delete
-                      the ticket and remove it from our servers.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter className="flex items-center">
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction
-                      className="bg-destructive"
-                      onClick={handleDeleteTicket}
-                    >
-                      Delete
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </DropdownMenu>
-            </AlertDialog>
-          </div>
-        );
-      }}
-    </Draggable>
+                  )}
+                </div>
+              </div>
+              <span className="shrink-0 font-mono text-xs font-semibold tabular-nums">
+                {!!ticket.value && USD_FORMATTER.format(+ticket.value)}
+              </span>
+            </CardFooter>
+            <DropdownMenuContent>
+              <DropdownMenuLabel>Options</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="flex items-center gap-2"
+                onClick={handleClickEdit}
+              >
+                <Edit size={15} />
+                Edit Ticket
+              </DropdownMenuItem>
+              <AlertDialogTrigger asChild>
+                <DropdownMenuItem className="flex items-center gap-2 text-destructive">
+                  <Trash size={15} />
+                  Delete Ticket
+                </DropdownMenuItem>
+              </AlertDialogTrigger>
+            </DropdownMenuContent>
+          </Card>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete this ticket?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This action cannot be undone. This will permanently delete &ldquo;
+                {ticket.name}&rdquo; from this pipeline.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground"
+                onClick={handleDeleteTicket}
+              >
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </DropdownMenu>
+      </AlertDialog>
+    </div>
   );
 };
 

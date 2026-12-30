@@ -1,7 +1,6 @@
 import BlurPage from "@/components/global/BlurPage";
 import { PageContainer, PageHeader } from "@/components/global/PageHeader";
 import { db } from "@/lib/db";
-import { SubAccount, Contact, Ticket } from "@prisma/client";
 import { format } from "date-fns/format";
 import React from "react";
 import CreateContactButton from "./_components/CreateContactButton";
@@ -12,53 +11,53 @@ type Props = {
   params: Promise<{ subAccountId: string }>;
 };
 
+const USD = new Intl.NumberFormat(undefined, {
+  style: "currency",
+  currency: "USD",
+});
+
 const ContactPage = async (props: Props) => {
   const params = await props.params;
-  type subAccountWithContacts = SubAccount & {
-    Contact: (Contact & { Ticket: Ticket[] })[];
-  };
 
-  const contacts = (await db.subAccount.findUnique({
-    where: { id: params.subAccountId },
+  const contacts = await db.contact.findMany({
+    where: { subAccountId: params.subAccountId },
     include: {
-      Contact: {
-        include: {
-          Ticket: {
-            select: {
-              value: true,
-            },
-          },
+      Ticket: {
+        select: {
+          id: true,
+          name: true,
+          value: true,
+          createdAt: true,
+          Lane: { select: { name: true, pipelineId: true } },
         },
         orderBy: { createdAt: "desc" },
       },
     },
-  })) as subAccountWithContacts | null;
+    orderBy: { createdAt: "desc" },
+    take: 200,
+  });
 
-  const allContacts = contacts?.Contact || [];
-
-  const formatTotal = (tickets: Ticket[]) => {
-    if (!tickets || !tickets.length) return "$0.00";
-    const amount = new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency: "USD",
-    });
-    const laneAmount = tickets.reduce(
+  const rows = contacts.map((contact) => {
+    const totalNumeric = contact.Ticket.reduce(
       (sum, ticket) => sum + (Number(ticket?.value) || 0),
       0
     );
-    return amount.format(laneAmount);
-  };
-
-  const rows = allContacts.map((contact) => {
-    const totalValue = formatTotal(contact.Ticket);
     return {
       id: contact.id,
       name: contact.name,
       email: contact.email,
       createdAt: format(contact.createdAt, "dd MMM yyyy"),
-      totalValue,
-      isActive: totalValue !== "$0.00",
+      totalValue: USD.format(totalNumeric),
+      isActive: totalNumeric > 0,
       ticketCount: contact.Ticket.length,
+      deals: contact.Ticket.map((t) => ({
+        id: t.id,
+        name: t.name,
+        value: USD.format(Number(t.value) || 0),
+        laneName: t.Lane?.name || "Pipeline",
+        pipelineId: t.Lane?.pipelineId || "",
+        createdAt: format(t.createdAt, "dd MMM yyyy"),
+      })),
     };
   });
 
@@ -67,7 +66,7 @@ const ContactPage = async (props: Props) => {
       <PageContainer className="pb-12">
         <PageHeader
           title="Contacts"
-          description="Search, filter, and inspect leads and paying customers."
+          description="Search, edit, export, and inspect leads and paying customers."
           actions={<CreateContactButton subAccountId={params.subAccountId} />}
         />
         <ContactsDirectory
