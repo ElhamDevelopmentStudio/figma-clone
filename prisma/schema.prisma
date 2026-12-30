@@ -214,19 +214,41 @@ model Trigger {
 }
 
 model Automation {
-  id                 String               @id @default(uuid())
+  id                 String                @id @default(uuid())
   name               String
-  createdAt          DateTime             @default(now())
-  updatedAt          DateTime             @updatedAt
+  description        String?               @db.Text
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
   triggerId          String?
-  published          Boolean              @default(false)
-  Trigger            Trigger?             @relation(fields: [triggerId], references: [id], onDelete: Cascade)
+  triggerType        String?               @default("MANUAL")
+  published          Boolean               @default(false)
+  nodes              String                @default("[]") @db.Text
+  edges              String                @default("[]") @db.Text
+  Trigger            Trigger?              @relation(fields: [triggerId], references: [id], onDelete: Cascade)
   subAccountId       String
-  Subaccount         SubAccount           @relation(fields: [subAccountId], references: [id], onDelete: Cascade)
+  Subaccount         SubAccount            @relation(fields: [subAccountId], references: [id], onDelete: Cascade)
   Action             Action[]
   AutomationInstance AutomationInstance[]
+  Executions         AutomationExecution[]
 
   @@index([triggerId])
+  @@index([subAccountId])
+}
+
+model AutomationExecution {
+  id             String     @id @default(uuid())
+  automationId   String
+  Automation     Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  subAccountId   String
+  status         String     @default("SUCCESS")
+  triggerType    String
+  triggerPayload String     @default("{}") @db.Text
+  steps          String     @default("[]") @db.Text
+  durationMs     Int        @default(0)
+  error          String?    @db.Text
+  createdAt      DateTime   @default(now())
+
+  @@index([automationId])
   @@index([subAccountId])
 }
 

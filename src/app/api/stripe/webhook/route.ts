@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import Stripe from "stripe";
 import { stripe } from "@/lib/stripe";
+import { db } from "@/lib/db";
+import { fireAutomationsForTrigger } from "@/lib/automations/engine";
 import { subscriptionCreated } from "@/lib/stripe/stripe-actions";
 
 const stripeWebhookEvents = new Set([
@@ -36,6 +38,31 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    if (stripeEvent.type === "checkout.session.completed") {
+      const session = stripeEvent.data.object as Stripe.Checkout.Session;
+      const connectedAccountId = stripeEvent.account;
+      if (connectedAccountId) {
+        const subAccount = await db.subAccount.findFirst({
+          where: { connectAccountId: connectedAccountId },
+          select: { id: true },
+        });
+        if (subAccount) {
+          await fireAutomationsForTrigger({
+            subAccountId: subAccount.id,
+            triggerType: "STRIPE_CHECKOUT",
+            payload: {
+              sessionId: session.id,
+              customerName: session.customer_details?.name || "",
+              customerEmail: session.customer_details?.email || "",
+              amount: (session.amount_total || 0) / 100,
+              currency: session.currency || "usd",
+              source: "stripe_checkout",
+            },
+          });
+        }
+      }
+    }
+
     if (stripeWebhookEvents.has(stripeEvent.type)) {
       const subscription = stripeEvent.data.object as Stripe.Subscription;
 

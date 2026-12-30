@@ -2,6 +2,7 @@
 
 import ContactForm from "@/components/forms/ContactForm";
 import { toast } from "@/components/ui/use-toast";
+import { triggerSubaccountAutomationsAction } from "@/lib/automations/actions";
 import {
   getFunnel,
   saveActivityLogsNotification,
@@ -66,6 +67,17 @@ const ContactFormComponent = ({ element }: Props) => {
         agencyId: undefined,
         description: `A New contact signed up | ${response?.name}`,
         subAccountId,
+      });
+      await triggerSubaccountAutomationsAction({
+        subAccountId,
+        triggerType: "CONTACT_FORM",
+        payload: {
+          name: values.name,
+          email: values.email,
+          contactId: response?.id,
+          funnelId,
+          source: "funnel_contact_form",
+        },
       });
       toast({
         title: "Success",
