@@ -9,6 +9,12 @@ export type DeviceTypes = "Desktop" | "Mobile" | "Tablet";
 export type EditorElement = {
   id: string;
   styles: React.CSSProperties;
+  tabletStyles?: React.CSSProperties;
+  mobileStyles?: React.CSSProperties;
+  hoverStyles?: React.CSSProperties;
+  hiddenOn?: DeviceTypes[];
+  locked?: boolean;
+  hidden?: boolean;
   name: string;
   type: EditorBtns;
   content:
@@ -16,6 +22,7 @@ export type EditorElement = {
     | {
         href?: string;
         innerText?: string;
+        html?: string;
         src?: string;
         formTitle?: string;
         formDescription?: string;
@@ -31,6 +38,10 @@ export type Editor = {
   selectedElement: EditorElement;
   device: DeviceTypes;
   previewMode: boolean;
+  wireframeMode: boolean;
+  zoom: number;
+  clipboardStyles: React.CSSProperties | null;
+  dirty: boolean;
 };
 
 export type HistoryState = {
@@ -63,6 +74,28 @@ export type EditorAction =
       payload: {
         containerId: string;
         elementDetails: EditorElement;
+      };
+    }
+  | {
+      type: "INSERT_ELEMENT_AT";
+      payload: {
+        containerId: string;
+        index: number;
+        elementDetails: EditorElement;
+      };
+    }
+  | {
+      type: "MOVE_NODE";
+      payload: {
+        nodeId: string;
+        targetContainerId: string;
+        targetIndex: number;
+      };
+    }
+  | {
+      type: "WRAP_IN_CONTAINER";
+      payload: {
+        elementId: string;
       };
     }
   | {
@@ -119,6 +152,30 @@ export type EditorAction =
         value: boolean;
       };
     }
+  | {
+      type: "TOGGLE_WIREFRAME";
+    }
+  | {
+      type: "SET_ZOOM";
+      payload: {
+        zoom: number;
+      };
+    }
+  | {
+      type: "COPY_STYLES";
+      payload: {
+        styles: React.CSSProperties;
+      };
+    }
+  | {
+      type: "PASTE_STYLES";
+      payload: {
+        elementId: string;
+      };
+    }
+  | {
+      type: "MARK_SAVED";
+    }
   | { type: "REDO" }
   | { type: "UNDO" }
   | {
@@ -150,6 +207,10 @@ const initialEditorState: EditorState["editor"] = {
   device: "Desktop",
   previewMode: false,
   liveMode: false,
+  wireframeMode: false,
+  zoom: 1,
+  clipboardStyles: null,
+  dirty: false,
   elements: [
     {
       content: [],
@@ -173,15 +234,60 @@ const initialState: EditorState = {
   history: initialHistoryState,
 };
 
-const pushHistory = (state: EditorState, updatedEditor: Editor): EditorState => {
+/**
+ * Merges base Desktop styles with active breakpoint overrides for accurate canvas preview.
+ */
+export function getEffectiveStyles(
+  el: EditorElement,
+  device: DeviceTypes
+): React.CSSProperties {
+  if (device === "Mobile") {
+    return {
+      ...el.styles,
+      ...(el.tabletStyles || {}),
+      ...(el.mobileStyles || {}),
+    };
+  }
+  if (device === "Tablet") {
+    return {
+      ...el.styles,
+      ...(el.tabletStyles || {}),
+    };
+  }
+  return el.styles || {};
+}
+
+/**
+ * Returns the ancestor breadcrumb chain from `__body` down to `targetId`.
+ */
+export function findElementPath(
+  elements: EditorElement[],
+  targetId: string
+): EditorElement[] {
+  if (!targetId) return [];
+  for (const el of elements) {
+    if (el.id === targetId) return [el];
+    if (Array.isArray(el.content)) {
+      const sub = findElementPath(el.content, targetId);
+      if (sub.length > 0) return [el, ...sub];
+    }
+  }
+  return [];
+}
+
+const pushHistory = (
+  state: EditorState,
+  updatedEditor: Editor
+): EditorState => {
+  const nextEditor: Editor = { ...updatedEditor, dirty: true };
   const truncated = state.history.history.slice(
     0,
     state.history.currentIndex + 1
   );
-  const nextHistory = [...truncated, updatedEditor].slice(-60);
+  const nextHistory = [...truncated, nextEditor].slice(-60);
   return {
     ...state,
-    editor: updatedEditor,
+    editor: nextEditor,
     history: {
       history: nextHistory,
       currentIndex: nextHistory.length - 1,
@@ -193,6 +299,10 @@ const cloneWithFreshIds = (el: EditorElement): EditorElement => ({
   ...el,
   id: v4(),
   styles: { ...el.styles },
+  tabletStyles: el.tabletStyles ? { ...el.tabletStyles } : undefined,
+  mobileStyles: el.mobileStyles ? { ...el.mobileStyles } : undefined,
+  hoverStyles: el.hoverStyles ? { ...el.hoverStyles } : undefined,
+  hiddenOn: el.hiddenOn ? [...el.hiddenOn] : undefined,
   content: Array.isArray(el.content)
     ? el.content.map(cloneWithFreshIds)
     : { ...el.content },
@@ -218,6 +328,65 @@ const addElement = (
     }
     return element;
   });
+
+const insertElementAt = (
+  elements: EditorElement[],
+  containerId: string,
+  index: number,
+  elementDetails: EditorElement
+): EditorElement[] =>
+  elements.map((element) => {
+    if (element.id === containerId && Array.isArray(element.content)) {
+      const next = [...element.content];
+      const clamped = Math.max(0, Math.min(index, next.length));
+      next.splice(clamped, 0, elementDetails);
+      return { ...element, content: next };
+    }
+    if (Array.isArray(element.content)) {
+      return {
+        ...element,
+        content: insertElementAt(
+          element.content,
+          containerId,
+          index,
+          elementDetails
+        ),
+      };
+    }
+    return element;
+  });
+
+const extractNode = (
+  elements: EditorElement[],
+  nodeId: string
+): { tree: EditorElement[]; extracted: EditorElement | null } => {
+  let extracted: EditorElement | null = null;
+  const tree: EditorElement[] = [];
+
+  for (const el of elements) {
+    if (el.id === nodeId) {
+      extracted = el;
+      continue;
+    }
+    if (Array.isArray(el.content)) {
+      const res = extractNode(el.content, nodeId);
+      if (res.extracted) extracted = res.extracted;
+      tree.push({ ...el, content: res.tree });
+    } else {
+      tree.push(el);
+    }
+  }
+
+  return { tree, extracted };
+};
+
+const containsNodeId = (el: EditorElement, targetId: string): boolean => {
+  if (el.id === targetId) return true;
+  if (Array.isArray(el.content)) {
+    return el.content.some((child) => containsNodeId(child, targetId));
+  }
+  return false;
+};
 
 const updateElement = (
   elements: EditorElement[],
@@ -278,6 +447,42 @@ const duplicateElementInTree = (
   return { elements: next, cloned };
 };
 
+const wrapElementInTree = (
+  elements: EditorElement[],
+  targetId: string
+): { elements: EditorElement[]; wrapper?: EditorElement } => {
+  let wrapper: EditorElement | undefined;
+  const next = elements.map((el) => {
+    if (el.id === targetId && el.type !== "__body") {
+      wrapper = {
+        id: v4(),
+        name: "Stack",
+        type: "container",
+        styles: {
+          display: "flex",
+          flexDirection: "column",
+          gap: "12px",
+          paddingTop: "16px",
+          paddingBottom: "16px",
+          paddingLeft: "16px",
+          paddingRight: "16px",
+          width: "100%",
+        },
+        content: [el],
+      };
+      return wrapper;
+    }
+    if (Array.isArray(el.content)) {
+      const res = wrapElementInTree(el.content, targetId);
+      if (res.wrapper) wrapper = res.wrapper;
+      return { ...el, content: res.elements };
+    }
+    return el;
+  });
+
+  return { elements: next, wrapper };
+};
+
 const moveElementInTree = (
   elements: EditorElement[],
   targetId: string,
@@ -304,6 +509,34 @@ const moveElementInTree = (
   });
 };
 
+const pasteStylesInTree = (
+  elements: EditorElement[],
+  targetId: string,
+  styles: React.CSSProperties,
+  device: DeviceTypes
+): { elements: EditorElement[]; updated?: EditorElement } => {
+  let updated: EditorElement | undefined;
+  const next = elements.map((el) => {
+    if (el.id === targetId) {
+      if (device === "Mobile") {
+        updated = { ...el, mobileStyles: { ...(el.mobileStyles || {}), ...styles } };
+      } else if (device === "Tablet") {
+        updated = { ...el, tabletStyles: { ...(el.tabletStyles || {}), ...styles } };
+      } else {
+        updated = { ...el, styles: { ...el.styles, ...styles } };
+      }
+      return updated;
+    }
+    if (Array.isArray(el.content)) {
+      const res = pasteStylesInTree(el.content, targetId, styles, device);
+      if (res.updated) updated = res.updated;
+      return { ...el, content: res.elements };
+    }
+    return el;
+  });
+  return { elements: next, updated };
+};
+
 const editorReducer = (
   state: EditorState = initialState,
   action: EditorAction
@@ -319,6 +552,57 @@ const editorReducer = (
         ...state.editor,
         elements: updatedElements,
         selectedElement: action.payload.elementDetails,
+      });
+    }
+
+    case "INSERT_ELEMENT_AT": {
+      const updatedElements = insertElementAt(
+        state.editor.elements,
+        action.payload.containerId,
+        action.payload.index,
+        action.payload.elementDetails
+      );
+      return pushHistory(state, {
+        ...state.editor,
+        elements: updatedElements,
+        selectedElement: action.payload.elementDetails,
+      });
+    }
+
+    case "MOVE_NODE": {
+      const { nodeId, targetContainerId, targetIndex } = action.payload;
+      if (nodeId === "__body" || nodeId === targetContainerId) return state;
+
+      const { tree, extracted } = extractNode(state.editor.elements, nodeId);
+      if (!extracted) return state;
+
+      // Prevent dropping a parent into its own descendant
+      if (containsNodeId(extracted, targetContainerId)) return state;
+
+      const updatedElements = insertElementAt(
+        tree,
+        targetContainerId,
+        targetIndex,
+        extracted
+      );
+
+      return pushHistory(state, {
+        ...state.editor,
+        elements: updatedElements,
+        selectedElement: extracted,
+      });
+    }
+
+    case "WRAP_IN_CONTAINER": {
+      const { elements, wrapper } = wrapElementInTree(
+        state.editor.elements,
+        action.payload.elementId
+      );
+      if (!wrapper) return state;
+      return pushHistory(state, {
+        ...state.editor,
+        elements,
+        selectedElement: wrapper,
       });
     }
 
@@ -422,6 +706,62 @@ const editorReducer = (
       };
     }
 
+    case "TOGGLE_WIREFRAME": {
+      return {
+        ...state,
+        editor: {
+          ...state.editor,
+          wireframeMode: !state.editor.wireframeMode,
+        },
+      };
+    }
+
+    case "SET_ZOOM": {
+      return {
+        ...state,
+        editor: {
+          ...state.editor,
+          zoom: action.payload.zoom,
+        },
+      };
+    }
+
+    case "COPY_STYLES": {
+      return {
+        ...state,
+        editor: {
+          ...state.editor,
+          clipboardStyles: { ...action.payload.styles },
+        },
+      };
+    }
+
+    case "PASTE_STYLES": {
+      if (!state.editor.clipboardStyles) return state;
+      const { elements, updated } = pasteStylesInTree(
+        state.editor.elements,
+        action.payload.elementId,
+        state.editor.clipboardStyles,
+        state.editor.device
+      );
+      if (!updated) return state;
+      return pushHistory(state, {
+        ...state.editor,
+        elements,
+        selectedElement: updated,
+      });
+    }
+
+    case "MARK_SAVED": {
+      return {
+        ...state,
+        editor: {
+          ...state.editor,
+          dirty: false,
+        },
+      };
+    }
+
     case "CLEAR_HISTORY": {
       return {
         ...state,
@@ -471,6 +811,7 @@ const editorReducer = (
             ? action.payload.elements
             : initialEditorState.elements,
         liveMode: !!action.payload.withLive,
+        dirty: false,
       };
       return {
         editor: loadedEditor,
@@ -552,6 +893,7 @@ const EditorProvider: React.FC<EditorProps> = ({
         ...initialEditorState,
         elements,
         funnelPageId: details?.id || "",
+        dirty: false,
       };
       return {
         editor,

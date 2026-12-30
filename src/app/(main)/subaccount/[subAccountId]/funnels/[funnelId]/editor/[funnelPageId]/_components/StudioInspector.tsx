@@ -1,18 +1,36 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
+import { HexAlphaColorPicker } from "react-colorful";
 import {
   AlignCenter,
   AlignLeft,
   AlignRight,
   ArrowDown,
   ArrowUp,
+  ClipboardPaste,
   Copy,
+  Eye,
+  EyeOff,
+  Laptop,
+  Paintbrush,
   SlidersHorizontal,
+  Smartphone,
+  Tablet,
   Trash2,
 } from "lucide-react";
-import { useEditor } from "@/providers/editor/editor-provider";
+import { toast } from "sonner";
+import {
+  DeviceTypes,
+  getEffectiveStyles,
+  useEditor,
+} from "@/providers/editor/editor-provider";
 import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 
@@ -29,17 +47,18 @@ const SWATCHES = [
   "#ef4444",
 ];
 
-const PADDING_PRESETS = [
-  { label: "None", val: "0px" },
-  { label: "S", val: "16px" },
-  { label: "M", val: "32px" },
-  { label: "L", val: "64px" },
-];
-
 const RADIUS_PRESETS = [
   { label: "Sharp", val: "0px" },
   { label: "Soft", val: "12px" },
   { label: "Pill", val: "999px" },
+];
+
+const SHADOW_PRESETS = [
+  { label: "None", val: "none" },
+  { label: "Subtle", val: "0 2px 8px rgba(0,0,0,0.08)" },
+  { label: "Card", val: "0 12px 30px -10px rgba(0,0,0,0.22)" },
+  { label: "Float", val: "0 24px 60px -15px rgba(0,0,0,0.38)" },
+  { label: "Glow", val: "0 0 28px rgba(16,185,129,0.35)" },
 ];
 
 function parseOpacityPercent(val: React.CSSProperties["opacity"]): number {
@@ -50,29 +69,146 @@ function parseOpacityPercent(val: React.CSSProperties["opacity"]): number {
   }
   const n = Number(val);
   if (!Number.isFinite(n)) return 100;
-  return n <= 1 ? Math.round(n * 100) : Math.min(100, Math.max(0, Math.round(n)));
+  return n <= 1
+    ? Math.round(n * 100)
+    : Math.min(100, Math.max(0, Math.round(n)));
+}
+
+function ColorPickerField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value?: string;
+  onChange: (hex: string) => void;
+}) {
+  const safeHex = value && value.startsWith("#") ? value : "#10b981";
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between">
+        <label className="text-[11px] text-muted-foreground">{label}</label>
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-card px-2 py-0.5 font-mono text-[10px] text-foreground hover:border-primary/50"
+            >
+              <span
+                className="h-3 w-3 rounded-sm border border-border/80"
+                style={{ backgroundColor: value || "transparent" }}
+              />
+              <span>{value || "Auto"}</span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            side="left"
+            align="start"
+            className="w-56 space-y-3 border-border/80 bg-card p-3"
+          >
+            <HexAlphaColorPicker
+              color={safeHex}
+              onChange={onChange}
+              style={{ width: "100%", height: "140px" }}
+            />
+            <Input
+              value={value || ""}
+              onChange={(e) => onChange(e.target.value)}
+              placeholder="#10b981"
+              className="h-7 font-mono text-xs"
+            />
+          </PopoverContent>
+        </Popover>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5">
+        {SWATCHES.map((hex) => (
+          <button
+            key={hex}
+            type="button"
+            onClick={() => onChange(hex)}
+            style={{ backgroundColor: hex }}
+            className={cn(
+              "h-5 w-5 rounded-full border border-border/80 transition-transform hover:scale-110",
+              value === hex &&
+                "ring-2 ring-primary ring-offset-1 ring-offset-background"
+            )}
+          />
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export default function StudioInspector() {
   const { state, dispatch } = useEditor();
-  const el = state.editor.selectedElement;
+  const [styleState, setStyleState] = useState<"normal" | "hover">("normal");
+  const [gradStart, setGradStart] = useState("#09090b");
+  const [gradEnd, setGradEnd] = useState("#10b981");
+  const [gradAngle, setGradAngle] = useState(135);
 
+  const el = state.editor.selectedElement;
   if (state.editor.previewMode) return null;
 
   const hasSelection = Boolean(el?.id && el.type !== null);
   const isBody = el?.type === "__body";
+  const device = state.editor.device;
+
+  // Resolve styles currently being edited (Hover OR active Breakpoint)
+  const activeStyles: React.CSSProperties = hasSelection
+    ? styleState === "hover"
+      ? el.hoverStyles || {}
+      : getEffectiveStyles(el, device)
+    : {};
 
   const updateStyle = (patch: React.CSSProperties) => {
     if (!hasSelection) return;
+
+    if (styleState === "hover") {
+      dispatch({
+        type: "UPDATE_ELEMENT",
+        payload: {
+          elementDetails: {
+            ...el,
+            hoverStyles: { ...(el.hoverStyles || {}), ...patch },
+          },
+        },
+      });
+      return;
+    }
+
+    if (device === "Mobile") {
+      dispatch({
+        type: "UPDATE_ELEMENT",
+        payload: {
+          elementDetails: {
+            ...el,
+            mobileStyles: { ...(el.mobileStyles || {}), ...patch },
+          },
+        },
+      });
+      return;
+    }
+
+    if (device === "Tablet") {
+      dispatch({
+        type: "UPDATE_ELEMENT",
+        payload: {
+          elementDetails: {
+            ...el,
+            tabletStyles: { ...(el.tabletStyles || {}), ...patch },
+          },
+        },
+      });
+      return;
+    }
+
     dispatch({
       type: "UPDATE_ELEMENT",
       payload: {
         elementDetails: {
           ...el,
-          styles: {
-            ...el.styles,
-            ...patch,
-          },
+          styles: { ...el.styles, ...patch },
         },
       },
     });
@@ -85,17 +221,26 @@ export default function StudioInspector() {
       payload: {
         elementDetails: {
           ...el,
-          content: {
-            ...el.content,
-            ...patch,
-          },
+          content: { ...el.content, ...patch },
         },
       },
     });
   };
 
+  const toggleDeviceVisibility = (targetDevice: DeviceTypes) => {
+    if (!hasSelection) return;
+    const current = el.hiddenOn || [];
+    const next = current.includes(targetDevice)
+      ? current.filter((d) => d !== targetDevice)
+      : [...current, targetDevice];
+    dispatch({
+      type: "UPDATE_ELEMENT",
+      payload: { elementDetails: { ...el, hiddenOn: next } },
+    });
+  };
+
   return (
-    <aside className="hidden xl:flex w-[280px] shrink-0 flex-col border-l border-border/80 bg-background select-none">
+    <aside className="hidden xl:flex w-[296px] shrink-0 flex-col border-l border-border/80 bg-background select-none">
       {/* Header */}
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-border/70 px-3.5">
         <div className="flex min-w-0 items-center gap-2">
@@ -109,6 +254,35 @@ export default function StudioInspector() {
           <div className="flex items-center gap-0.5">
             <button
               type="button"
+              title="Copy styles (⌘⌥C)"
+              onClick={() => {
+                dispatch({
+                  type: "COPY_STYLES",
+                  payload: { styles: getEffectiveStyles(el, device) },
+                });
+                toast.success("Copied styles");
+              }}
+              className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <Paintbrush className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              disabled={!state.editor.clipboardStyles}
+              title="Paste styles (⌘⌥V)"
+              onClick={() => {
+                dispatch({
+                  type: "PASTE_STYLES",
+                  payload: { elementId: el.id },
+                });
+                toast.success("Pasted styles");
+              }}
+              className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
+            >
+              <ClipboardPaste className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
               title="Move up"
               onClick={() =>
                 dispatch({
@@ -118,7 +292,7 @@ export default function StudioInspector() {
               }
               className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
             >
-              <ArrowUp className="h-3.5 w-3.5" />
+              <ArrowUp className="h-3 w-3" />
             </button>
             <button
               type="button"
@@ -131,7 +305,7 @@ export default function StudioInspector() {
               }
               className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
             >
-              <ArrowDown className="h-3.5 w-3.5" />
+              <ArrowDown className="h-3 w-3" />
             </button>
             <button
               type="button"
@@ -144,7 +318,7 @@ export default function StudioInspector() {
               }
               className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
             >
-              <Copy className="h-3.5 w-3.5" />
+              <Copy className="h-3 w-3" />
             </button>
             <button
               type="button"
@@ -157,11 +331,63 @@ export default function StudioInspector() {
               }
               className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 className="h-3 w-3" />
             </button>
           </div>
         )}
       </div>
+
+      {/* State (Normal / Hover) + Active Breakpoint Indicator */}
+      {hasSelection && !isBody && (
+        <div className="space-y-2 border-b border-border/70 bg-card/40 px-3.5 py-2.5">
+          <div className="grid grid-cols-2 rounded-lg border border-border/80 bg-card p-0.5 text-[11px]">
+            <button
+              type="button"
+              data-testid="state-normal"
+              onClick={() => setStyleState("normal")}
+              className={cn(
+                "rounded-md py-1 font-medium transition-colors",
+                styleState === "normal"
+                  ? "bg-muted text-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Normal
+            </button>
+            <button
+              type="button"
+              data-testid="state-hover"
+              onClick={() => setStyleState("hover")}
+              className={cn(
+                "rounded-md py-1 font-medium transition-colors",
+                styleState === "hover"
+                  ? "bg-primary/15 text-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Hover
+            </button>
+          </div>
+
+          <div
+            data-testid="inspector-context-badge"
+            className="flex items-center justify-between font-mono text-[10px] text-muted-foreground"
+          >
+            <span>
+              {styleState === "hover"
+                ? "Editing :hover styles"
+                : device === "Desktop"
+                  ? "Base Desktop styles"
+                  : `Editing ${device} override`}
+            </span>
+            {styleState === "normal" && device !== "Desktop" && (
+              <span className="rounded bg-primary/15 px-1.5 py-0.5 text-primary">
+                {device}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Body */}
       <div className="flex-1 overflow-y-auto p-3.5 space-y-5">
@@ -171,8 +397,8 @@ export default function StudioInspector() {
               Select any element on the canvas
             </p>
             <p className="text-[11px] leading-relaxed text-muted-foreground">
-              Click a section, heading, button, or image to customize its
-              content, colors, and spacing.
+              Double-click text for rich inline formatting, or right-click any
+              element for quick actions.
             </p>
             <div className="rounded-xl border border-border/70 bg-card/60 p-3 text-left space-y-1.5 font-mono text-[10px] text-muted-foreground">
               <div className="flex justify-between">
@@ -180,23 +406,27 @@ export default function StudioInspector() {
                 <span>⌘S</span>
               </div>
               <div className="flex justify-between">
+                <span>Wireframe mode</span>
+                <span>⌘E</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Copy / Paste styles</span>
+                <span>⌘⌥C / ⌘⌥V</span>
+              </div>
+              <div className="flex justify-between">
                 <span>Undo / Redo</span>
                 <span>⌘Z / ⌘⇧Z</span>
               </div>
               <div className="flex justify-between">
-                <span>Duplicate</span>
-                <span>⌘D</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Delete</span>
-                <span>⌫</span>
+                <span>Duplicate / Delete</span>
+                <span>⌘D / ⌫</span>
               </div>
             </div>
           </div>
         ) : (
           <>
             {/* Contextual Content Section */}
-            {!Array.isArray(el.content) && (
+            {!Array.isArray(el.content) && styleState === "normal" && (
               <section className="space-y-2.5 border-b border-border/60 pb-4">
                 <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                   Content
@@ -328,10 +558,12 @@ export default function StudioInspector() {
                       Size
                     </label>
                     <Input
-                      value={String(el.styles.fontSize || "16px")}
+                      data-testid="inspector-font-size"
+                      value={String(activeStyles.fontSize || "")}
                       onChange={(e) =>
                         updateStyle({ fontSize: e.target.value })
                       }
+                      placeholder="16px"
                       className="h-8 font-mono text-xs"
                     />
                   </div>
@@ -340,7 +572,7 @@ export default function StudioInspector() {
                       Weight
                     </label>
                     <select
-                      value={String(el.styles.fontWeight || "400")}
+                      value={String(activeStyles.fontWeight || "400")}
                       onChange={(e) =>
                         updateStyle({ fontWeight: e.target.value })
                       }
@@ -374,7 +606,7 @@ export default function StudioInspector() {
                           onClick={() => updateStyle({ textAlign: a.val })}
                           className={cn(
                             "flex h-7 items-center justify-center rounded-md transition-colors",
-                            el.styles.textAlign === a.val
+                            activeStyles.textAlign === a.val
                               ? "bg-muted text-primary"
                               : "text-muted-foreground hover:text-foreground"
                           )}
@@ -386,52 +618,88 @@ export default function StudioInspector() {
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-[11px] text-muted-foreground">
-                    Text Color
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {SWATCHES.map((hex) => (
-                      <button
-                        key={hex}
-                        type="button"
-                        onClick={() => updateStyle({ color: hex })}
-                        style={{ backgroundColor: hex }}
-                        className={cn(
-                          "h-5 w-5 rounded-full border border-border/80 transition-transform hover:scale-110",
-                          el.styles.color === hex &&
-                            "ring-2 ring-primary ring-offset-1 ring-offset-background"
-                        )}
-                      />
-                    ))}
-                  </div>
-                </div>
+                <ColorPickerField
+                  label="Text Color"
+                  value={activeStyles.color}
+                  onChange={(hex) => updateStyle({ color: hex })}
+                />
               </section>
             )}
 
-            {/* Background & Surface */}
+            {/* Background, Gradient & Effects */}
             <section className="space-y-3 border-b border-border/60 pb-4">
               <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                Background & Shape
+                Background & Effects
               </p>
 
-              <div className="space-y-1.5">
+              <ColorPickerField
+                label="Fill Color"
+                value={activeStyles.backgroundColor}
+                onChange={(hex) =>
+                  updateStyle({ backgroundColor: hex, backgroundImage: undefined })
+                }
+              />
+
+              {/* Linear Gradient Builder */}
+              <div className="space-y-2 rounded-lg border border-border/70 bg-card/50 p-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-medium text-muted-foreground">
+                    Linear Gradient
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateStyle({
+                        backgroundImage: `linear-gradient(${gradAngle}deg, ${gradStart}, ${gradEnd})`,
+                      })
+                    }
+                    className="rounded bg-primary/15 px-2 py-0.5 font-mono text-[10px] font-medium text-primary hover:bg-primary/25"
+                  >
+                    Apply
+                  </button>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={gradStart}
+                    onChange={(e) => setGradStart(e.target.value)}
+                    className="h-6 w-8 cursor-pointer rounded border border-border bg-transparent"
+                  />
+                  <input
+                    type="color"
+                    value={gradEnd}
+                    onChange={(e) => setGradEnd(e.target.value)}
+                    className="h-6 w-8 cursor-pointer rounded border border-border bg-transparent"
+                  />
+                  <Input
+                    type="number"
+                    value={gradAngle}
+                    onChange={(e) => setGradAngle(Number(e.target.value))}
+                    className="h-6 flex-1 font-mono text-[10px]"
+                    title="Angle (deg)"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
                 <label className="text-[11px] text-muted-foreground">
-                  Fill Color
+                  Shadow
                 </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {SWATCHES.map((hex) => (
+                <div className="grid grid-cols-5 rounded-lg border border-border/80 bg-card p-0.5">
+                  {SHADOW_PRESETS.map((s) => (
                     <button
-                      key={hex}
+                      key={s.label}
                       type="button"
-                      onClick={() => updateStyle({ backgroundColor: hex })}
-                      style={{ backgroundColor: hex }}
+                      onClick={() => updateStyle({ boxShadow: s.val })}
                       className={cn(
-                        "h-5 w-5 rounded-full border border-border/80 transition-transform hover:scale-110",
-                        el.styles.backgroundColor === hex &&
-                          "ring-2 ring-primary ring-offset-1 ring-offset-background"
+                        "rounded-md py-1 text-[10px] font-medium transition-colors",
+                        activeStyles.boxShadow === s.val
+                          ? "bg-muted text-primary"
+                          : "text-muted-foreground hover:text-foreground"
                       )}
-                    />
+                    >
+                      {s.label}
+                    </button>
                   ))}
                 </div>
               </div>
@@ -448,7 +716,7 @@ export default function StudioInspector() {
                       onClick={() => updateStyle({ borderRadius: r.val })}
                       className={cn(
                         "rounded-md py-1 text-[11px] font-medium transition-colors",
-                        el.styles.borderRadius === r.val
+                        activeStyles.borderRadius === r.val
                           ? "bg-muted text-primary"
                           : "text-muted-foreground hover:text-foreground"
                       )}
@@ -463,52 +731,109 @@ export default function StudioInspector() {
                 <div className="flex justify-between text-[11px] text-muted-foreground">
                   <span>Opacity</span>
                   <span className="font-mono">
-                    {parseOpacityPercent(el.styles.opacity)}%
+                    {parseOpacityPercent(activeStyles.opacity)}%
                   </span>
                 </div>
                 <Slider
                   min={10}
                   max={100}
                   step={5}
-                  value={[parseOpacityPercent(el.styles.opacity)]}
+                  value={[parseOpacityPercent(activeStyles.opacity)]}
                   onValueChange={([v]) => updateStyle({ opacity: v / 100 })}
                 />
               </div>
             </section>
 
-            {/* Spacing */}
-            <section className="space-y-3">
+            {/* Visual 4-Sided Box Model (Padding & Margin) */}
+            <section className="space-y-3 border-b border-border/60 pb-4">
               <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                Spacing
+                Spacing (Box Model)
               </p>
 
-              <div className="space-y-1">
-                <label className="text-[11px] text-muted-foreground">
-                  Quick Padding
-                </label>
-                <div className="grid grid-cols-4 rounded-lg border border-border/80 bg-card p-0.5">
-                  {PADDING_PRESETS.map((p) => (
-                    <button
-                      key={p.label}
-                      type="button"
-                      onClick={() =>
-                        updateStyle({
-                          paddingTop: p.val,
-                          paddingBottom: p.val,
-                          paddingLeft: p.val,
-                          paddingRight: p.val,
-                        })
+              {/* Interactive Margin -> Padding nested box */}
+              <div className="rounded-xl border border-dashed border-amber-500/35 bg-amber-500/[0.04] p-2.5">
+                <p className="mb-1.5 text-center font-mono text-[9px] uppercase text-amber-400/80">
+                  Margin
+                </p>
+                <div className="grid grid-cols-3 items-center gap-1.5">
+                  <div />
+                  <Input
+                    value={String(activeStyles.marginTop || "")}
+                    onChange={(e) => updateStyle({ marginTop: e.target.value })}
+                    placeholder="0"
+                    className="h-6 px-1 text-center font-mono text-[10px]"
+                  />
+                  <div />
+
+                  <Input
+                    value={String(activeStyles.marginLeft || "")}
+                    onChange={(e) =>
+                      updateStyle({ marginLeft: e.target.value })
+                    }
+                    placeholder="0"
+                    className="h-6 px-1 text-center font-mono text-[10px]"
+                  />
+
+                  {/* Inner Padding Box */}
+                  <div className="rounded-lg border border-primary/40 bg-primary/[0.06] p-1.5 space-y-1">
+                    <p className="text-center font-mono text-[8.5px] uppercase text-primary">
+                      Padding
+                    </p>
+                    <Input
+                      value={String(activeStyles.paddingTop || "")}
+                      onChange={(e) =>
+                        updateStyle({ paddingTop: e.target.value })
                       }
-                      className={cn(
-                        "rounded-md py-1 text-[11px] font-medium transition-colors",
-                        el.styles.paddingTop === p.val
-                          ? "bg-muted text-primary"
-                          : "text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      {p.label}
-                    </button>
-                  ))}
+                      placeholder="T"
+                      className="h-5 px-1 text-center font-mono text-[9.5px]"
+                    />
+                    <div className="grid grid-cols-2 gap-1">
+                      <Input
+                        value={String(activeStyles.paddingLeft || "")}
+                        onChange={(e) =>
+                          updateStyle({ paddingLeft: e.target.value })
+                        }
+                        placeholder="L"
+                        className="h-5 px-1 text-center font-mono text-[9.5px]"
+                      />
+                      <Input
+                        value={String(activeStyles.paddingRight || "")}
+                        onChange={(e) =>
+                          updateStyle({ paddingRight: e.target.value })
+                        }
+                        placeholder="R"
+                        className="h-5 px-1 text-center font-mono text-[9.5px]"
+                      />
+                    </div>
+                    <Input
+                      value={String(activeStyles.paddingBottom || "")}
+                      onChange={(e) =>
+                        updateStyle({ paddingBottom: e.target.value })
+                      }
+                      placeholder="B"
+                      className="h-5 px-1 text-center font-mono text-[9.5px]"
+                    />
+                  </div>
+
+                  <Input
+                    value={String(activeStyles.marginRight || "")}
+                    onChange={(e) =>
+                      updateStyle({ marginRight: e.target.value })
+                    }
+                    placeholder="0"
+                    className="h-6 px-1 text-center font-mono text-[10px]"
+                  />
+
+                  <div />
+                  <Input
+                    value={String(activeStyles.marginBottom || "")}
+                    onChange={(e) =>
+                      updateStyle({ marginBottom: e.target.value })
+                    }
+                    placeholder="0"
+                    className="h-6 px-1 text-center font-mono text-[10px]"
+                  />
+                  <div />
                 </div>
               </div>
 
@@ -518,7 +843,7 @@ export default function StudioInspector() {
                     Gap
                   </label>
                   <Input
-                    value={String(el.styles.gap || "")}
+                    value={String(activeStyles.gap || "")}
                     onChange={(e) => updateStyle({ gap: e.target.value })}
                     placeholder="16px"
                     className="h-8 font-mono text-xs"
@@ -529,7 +854,7 @@ export default function StudioInspector() {
                     Height
                   </label>
                   <Input
-                    value={String(el.styles.height || "")}
+                    value={String(activeStyles.height || "")}
                     onChange={(e) => updateStyle({ height: e.target.value })}
                     placeholder="auto"
                     className="h-8 font-mono text-xs"
@@ -537,6 +862,47 @@ export default function StudioInspector() {
                 </div>
               </div>
             </section>
+
+            {/* Per-Device Responsive Visibility */}
+            {!isBody && styleState === "normal" && (
+              <section className="space-y-2.5">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                  Responsive Visibility
+                </p>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { id: "Desktop", icon: Laptop },
+                      { id: "Tablet", icon: Tablet },
+                      { id: "Mobile", icon: Smartphone },
+                    ] as const
+                  ).map((d) => {
+                    const Icon = d.icon;
+                    const isHidden = Boolean(el.hiddenOn?.includes(d.id));
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => toggleDeviceVisibility(d.id)}
+                        className={cn(
+                          "flex items-center justify-center gap-1.5 rounded-lg border py-1.5 text-[11px] font-medium transition-colors",
+                          isHidden
+                            ? "border-border/60 bg-muted/40 text-muted-foreground/60 line-through"
+                            : "border-primary/40 bg-primary/10 text-primary"
+                        )}
+                      >
+                        {isHidden ? (
+                          <EyeOff className="h-3 w-3" />
+                        ) : (
+                          <Eye className="h-3 w-3" />
+                        )}
+                        <Icon className="h-3 w-3" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
           </>
         )}
       </div>

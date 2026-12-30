@@ -9,6 +9,7 @@ import {
   Columns3,
   CreditCard,
   Eye,
+  EyeOff,
   FileText,
   GripVertical,
   Heading1,
@@ -16,12 +17,15 @@ import {
   Layers,
   LayoutTemplate,
   Link2,
+  Lock,
   Mail,
   MousePointerClick,
   Plus,
+  Search,
   Square,
   Trash2,
   Type,
+  Unlock,
   Video,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -77,6 +81,7 @@ export default function StudioLeftPanel({ subAccountId }: Props) {
     "hero"
   );
   const [mediaData, setMediaData] = useState<GetMediaFiles>(null);
+  const [layerQuery, setLayerQuery] = useState("");
 
   useEffect(() => {
     if (tab === "media" && !mediaData) {
@@ -299,10 +304,26 @@ export default function StudioLeftPanel({ subAccountId }: Props) {
         )}
 
         {tab === "layers" && (
-          <div className="space-y-1">
-            {state.editor.elements.map((el) => (
-              <LayerNode key={el.id} element={el} depth={0} />
-            ))}
+          <div className="space-y-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
+              <input
+                value={layerQuery}
+                onChange={(e) => setLayerQuery(e.target.value)}
+                placeholder="Filter layers…"
+                className="h-7 w-full rounded-lg border border-border/70 bg-card pl-7 pr-2 text-[11px] text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div className="space-y-0.5">
+              {state.editor.elements.map((el) => (
+                <LayerNode
+                  key={el.id}
+                  element={el}
+                  depth={0}
+                  query={layerQuery}
+                />
+              ))}
+            </div>
           </div>
         )}
 
@@ -346,77 +367,173 @@ export default function StudioLeftPanel({ subAccountId }: Props) {
 function LayerNode({
   element,
   depth,
+  query,
 }: {
   element: EditorElement;
   depth: number;
+  query: string;
 }) {
   const { state, dispatch } = useEditor();
   const [expanded, setExpanded] = useState(true);
+  const [renaming, setRenaming] = useState(false);
+  const [draftName, setDraftName] = useState(element.name || String(element.type));
+
   const hasChildren =
     Array.isArray(element.content) && element.content.length > 0;
   const isSelected = state.editor.selectedElement.id === element.id;
 
+  const matchesQuery =
+    !query.trim() ||
+    (element.name || String(element.type))
+      .toLowerCase()
+      .includes(query.trim().toLowerCase());
+
+  const commitRename = () => {
+    setRenaming(false);
+    const trimmed = draftName.trim();
+    if (trimmed && trimmed !== element.name) {
+      dispatch({
+        type: "UPDATE_ELEMENT",
+        payload: { elementDetails: { ...element, name: trimmed } },
+      });
+    }
+  };
+
   return (
     <div>
-      <div
-        onClick={() =>
-          dispatch({
-            type: "CHANGE_CLICKED_ELEMENT",
-            payload: { elementDetails: element },
-          })
-        }
-        style={{ paddingLeft: `${depth * 12 + 8}px` }}
-        className={cn(
-          "group flex cursor-pointer items-center justify-between rounded-lg py-1.5 pr-2 text-xs transition-colors",
-          isSelected
-            ? "bg-primary/15 text-primary font-medium"
-            : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-        )}
-      >
-        <div className="flex min-w-0 items-center gap-1.5">
-          {hasChildren ? (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setExpanded((prev) => !prev);
-              }}
-              className="flex h-4 w-4 items-center justify-center"
-            >
-              {expanded ? (
-                <ChevronDown className="h-3 w-3" />
-              ) : (
-                <ChevronRight className="h-3 w-3" />
-              )}
-            </button>
-          ) : (
-            <FileText className="h-3 w-3 shrink-0 opacity-60" />
+      {matchesQuery && (
+        <div
+          onClick={() =>
+            dispatch({
+              type: "CHANGE_CLICKED_ELEMENT",
+              payload: { elementDetails: element },
+            })
+          }
+          onDoubleClick={(e) => {
+            if (element.type === "__body") return;
+            e.stopPropagation();
+            setDraftName(element.name || String(element.type));
+            setRenaming(true);
+          }}
+          style={{ paddingLeft: `${depth * 12 + 8}px` }}
+          className={cn(
+            "group flex cursor-pointer items-center justify-between rounded-lg py-1.5 pr-1.5 text-xs transition-colors",
+            isSelected
+              ? "bg-primary/15 text-primary font-medium"
+              : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+            element.hidden && "opacity-45"
           )}
-          <span className="truncate">{element.name || element.type}</span>
-        </div>
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            {hasChildren ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setExpanded((prev) => !prev);
+                }}
+                className="flex h-4 w-4 items-center justify-center"
+              >
+                {expanded ? (
+                  <ChevronDown className="h-3 w-3" />
+                ) : (
+                  <ChevronRight className="h-3 w-3" />
+                )}
+              </button>
+            ) : (
+              <FileText className="h-3 w-3 shrink-0 opacity-60" />
+            )}
+            {renaming ? (
+              <input
+                autoFocus
+                value={draftName}
+                onChange={(e) => setDraftName(e.target.value)}
+                onBlur={commitRename}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") commitRename();
+                  if (e.key === "Escape") setRenaming(false);
+                }}
+                onClick={(e) => e.stopPropagation()}
+                className="h-5 w-full rounded border border-primary bg-background px-1 text-[11px] text-foreground focus:outline-none"
+              />
+            ) : (
+              <span className="truncate">{element.name || element.type}</span>
+            )}
+          </div>
 
-        {element.type !== "__body" && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              dispatch({
-                type: "DELETE_ELEMENT",
-                payload: { elementDetails: element },
-              });
-            }}
-            className="opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive"
-            aria-label="Delete layer"
-          >
-            <Trash2 className="h-3 w-3" />
-          </button>
-        )}
-      </div>
+          {element.type !== "__body" && (
+            <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  dispatch({
+                    type: "UPDATE_ELEMENT",
+                    payload: {
+                      elementDetails: { ...element, locked: !element.locked },
+                    },
+                  });
+                }}
+                className={cn(
+                  "flex h-5 w-5 items-center justify-center rounded hover:bg-muted",
+                  element.locked && "opacity-100 text-amber-400"
+                )}
+                title={element.locked ? "Unlock" : "Lock"}
+              >
+                {element.locked ? (
+                  <Lock className="h-2.5 w-2.5" />
+                ) : (
+                  <Unlock className="h-2.5 w-2.5" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  dispatch({
+                    type: "UPDATE_ELEMENT",
+                    payload: {
+                      elementDetails: { ...element, hidden: !element.hidden },
+                    },
+                  });
+                }}
+                className="flex h-5 w-5 items-center justify-center rounded hover:bg-muted"
+                title={element.hidden ? "Show" : "Hide"}
+              >
+                {element.hidden ? (
+                  <EyeOff className="h-2.5 w-2.5" />
+                ) : (
+                  <Eye className="h-2.5 w-2.5" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  dispatch({
+                    type: "DELETE_ELEMENT",
+                    payload: { elementDetails: element },
+                  });
+                }}
+                className="flex h-5 w-5 items-center justify-center rounded hover:text-destructive"
+                aria-label="Delete layer"
+              >
+                <Trash2 className="h-2.5 w-2.5" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {hasChildren &&
         expanded &&
         (element.content as EditorElement[]).map((child) => (
-          <LayerNode key={child.id} element={child} depth={depth + 1} />
+          <LayerNode
+            key={child.id}
+            element={child}
+            depth={depth + 1}
+            query={query}
+          />
         ))}
     </div>
   );

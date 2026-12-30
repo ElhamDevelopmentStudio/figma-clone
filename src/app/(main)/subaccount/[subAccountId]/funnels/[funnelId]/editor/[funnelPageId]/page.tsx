@@ -17,9 +17,16 @@ type Props = {
 
 const EditorPage = async (props: Props) => {
   const params = await props.params;
-  const funnelPageDetails = await db.funnelPage.findFirst({
-    where: { id: params.funnelPageId },
-  });
+  const [funnelPageDetails, funnelPages] = await Promise.all([
+    db.funnelPage.findFirst({
+      where: { id: params.funnelPageId },
+    }),
+    db.funnelPage.findMany({
+      where: { funnelId: params.funnelId },
+      orderBy: { order: "asc" },
+      select: { id: true, name: true, pathName: true, order: true },
+    }),
+  ]);
 
   if (!funnelPageDetails) {
     return redirect(
@@ -38,6 +45,7 @@ const EditorPage = async (props: Props) => {
           subAccountId={params.subAccountId}
           funnelId={params.funnelId}
           funnelPageDetails={funnelPageDetails}
+          funnelPages={funnelPages}
         />
 
         <div className="flex flex-1 min-h-0 overflow-hidden">

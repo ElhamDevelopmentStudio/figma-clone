@@ -1,14 +1,22 @@
 "use client";
 
-import React, { FocusEventHandler, useCallback, useEffect, useState } from "react";
+import React, {
+  FocusEventHandler,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FunnelPage } from "@prisma/client";
 import { toast } from "sonner";
 import {
   ArrowLeft,
+  Check,
   Eye,
   EyeOff,
+  Grid,
   Laptop,
   Loader2,
   Redo2,
@@ -17,15 +25,32 @@ import {
   Tablet,
   Undo2,
 } from "lucide-react";
-import { DeviceTypes, useEditor } from "@/providers/editor/editor-provider";
+import {
+  DeviceTypes,
+  getEffectiveStyles,
+  useEditor,
+} from "@/providers/editor/editor-provider";
 import { saveActivityLogsNotification, upsertFunnelPage } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+
+type PageOption = {
+  id: string;
+  name: string;
+  pathName: string;
+  order: number;
+};
 
 type Props = {
   funnelId: string;
   funnelPageDetails: FunnelPage;
+  funnelPages?: PageOption[];
   subAccountId: string;
 };
 
@@ -43,12 +68,14 @@ const DEVICES: {
 export default function FunnelEditorNavigation({
   funnelId,
   funnelPageDetails,
+  funnelPages = [],
   subAccountId,
 }: Props) {
   const router = useRouter();
   const { state, dispatch } = useEditor();
   const [saving, setSaving] = useState(false);
   const [pageName, setPageName] = useState(funnelPageDetails.name);
+  const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     dispatch({
@@ -57,31 +84,56 @@ export default function FunnelEditorNavigation({
     });
   }, [funnelPageDetails.id, dispatch]);
 
-  const handleSave = useCallback(async () => {
-    setSaving(true);
-    const content = JSON.stringify(state.editor.elements);
-    try {
-      const response = await upsertFunnelPage(
-        subAccountId,
-        {
-          ...funnelPageDetails,
-          name: pageName || funnelPageDetails.name,
-          content,
-        },
-        funnelId
-      );
-      await saveActivityLogsNotification({
-        agencyId: undefined,
-        description: `Updated a funnel page | ${response?.name}`,
-        subAccountId,
-      });
-      toast.success("Page saved");
-    } catch {
-      toast.error("Could not save page");
-    } finally {
-      setSaving(false);
-    }
-  }, [state.editor.elements, subAccountId, funnelPageDetails, pageName, funnelId]);
+  const handleSave = useCallback(
+    async (silent = false) => {
+      setSaving(true);
+      const content = JSON.stringify(state.editor.elements);
+      try {
+        const response = await upsertFunnelPage(
+          subAccountId,
+          {
+            ...funnelPageDetails,
+            name: pageName || funnelPageDetails.name,
+            content,
+          },
+          funnelId
+        );
+        dispatch({ type: "MARK_SAVED" });
+        if (!silent) {
+          await saveActivityLogsNotification({
+            agencyId: undefined,
+            description: `Updated a funnel page | ${response?.name}`,
+            subAccountId,
+          });
+          toast.success("Page saved");
+        }
+      } catch {
+        if (!silent) toast.error("Could not save page");
+      } finally {
+        setSaving(false);
+      }
+    },
+    [
+      state.editor.elements,
+      subAccountId,
+      funnelPageDetails,
+      pageName,
+      funnelId,
+      dispatch,
+    ]
+  );
+
+  // Debounced autosave 2.5s after any edit
+  useEffect(() => {
+    if (!state.editor.dirty || state.editor.previewMode) return;
+    if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+    autosaveTimerRef.current = setTimeout(() => {
+      handleSave(true);
+    }, 2500);
+    return () => {
+      if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+    };
+  }, [state.editor.dirty, state.editor.elements, state.editor.previewMode, handleSave]);
 
   const handleTitleBlur: FocusEventHandler<HTMLInputElement> = async (e) => {
     const val = e.target.value.trim();
@@ -115,26 +167,66 @@ export default function FunnelEditorNavigation({
         target &&
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
           target.isContentEditable);
 
       const meta = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
 
-      if (meta && e.key.toLowerCase() === "s") {
+      if (meta && key === "s") {
         e.preventDefault();
-        handleSave();
+        handleSave(false);
         return;
       }
 
       if (isEditingText) return;
 
-      if (meta && e.key.toLowerCase() === "z") {
+      if (meta && key === "e") {
+        e.preventDefault();
+        dispatch({ type: "TOGGLE_WIREFRAME" });
+        return;
+      }
+
+      if (meta && e.altKey && key === "c") {
+        if (state.editor.selectedElement.id) {
+          e.preventDefault();
+          dispatch({
+            type: "COPY_STYLES",
+            payload: {
+              styles: getEffectiveStyles(
+                state.editor.selectedElement,
+                state.editor.device
+              ),
+            },
+          });
+          toast.success("Copied styles");
+        }
+        return;
+      }
+
+      if (meta && e.altKey && key === "v") {
+        if (
+          state.editor.selectedElement.id &&
+          state.editor.clipboardStyles
+        ) {
+          e.preventDefault();
+          dispatch({
+            type: "PASTE_STYLES",
+            payload: { elementId: state.editor.selectedElement.id },
+          });
+          toast.success("Pasted styles");
+        }
+        return;
+      }
+
+      if (meta && key === "z") {
         e.preventDefault();
         if (e.shiftKey) dispatch({ type: "REDO" });
         else dispatch({ type: "UNDO" });
         return;
       }
 
-      if (meta && e.key.toLowerCase() === "d") {
+      if (meta && key === "d") {
         if (
           state.editor.selectedElement.id &&
           state.editor.selectedElement.type !== "__body"
@@ -151,7 +243,8 @@ export default function FunnelEditorNavigation({
       if (e.key === "Backspace" || e.key === "Delete") {
         if (
           state.editor.selectedElement.id &&
-          state.editor.selectedElement.type !== "__body"
+          state.editor.selectedElement.type !== "__body" &&
+          !state.editor.selectedElement.locked
         ) {
           e.preventDefault();
           dispatch({
@@ -179,6 +272,8 @@ export default function FunnelEditorNavigation({
     handleTogglePreview,
     state.editor.previewMode,
     state.editor.selectedElement,
+    state.editor.device,
+    state.editor.clipboardStyles,
   ]);
 
   if (state.editor.previewMode) {
@@ -202,9 +297,9 @@ export default function FunnelEditorNavigation({
 
   return (
     <TooltipProvider delayDuration={150}>
-      <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-border/80 bg-background px-3 select-none">
-        {/* Left: Back + Inline Page Name + Path */}
-        <div className="flex min-w-0 items-center gap-2.5">
+      <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border/80 bg-background px-3 select-none">
+        {/* Left: Back + Page Switcher + Inline Page Name */}
+        <div className="flex min-w-0 items-center gap-2">
           <Link
             href={`/subaccount/${subAccountId}/funnels/${funnelId}`}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
@@ -213,55 +308,128 @@ export default function FunnelEditorNavigation({
             <ArrowLeft className="h-4 w-4" />
           </Link>
 
+          {funnelPages.length > 1 && (
+            <select
+              aria-label="Switch funnel page"
+              data-testid="page-switcher"
+              value={funnelPageDetails.id}
+              onChange={(e) =>
+                router.push(
+                  `/subaccount/${subAccountId}/funnels/${funnelId}/editor/${e.target.value}`
+                )
+              }
+              className="hidden sm:block h-8 max-w-[140px] rounded-lg border border-border/80 bg-card px-2 text-xs font-medium text-foreground focus:border-primary focus:outline-none"
+            >
+              {funnelPages.map((p, idx) => (
+                <option key={p.id} value={p.id}>
+                  {idx + 1}. {p.name}
+                </option>
+              ))}
+            </select>
+          )}
+
           <div className="flex min-w-0 items-center gap-2">
             <input
               value={pageName}
               onChange={(e) => setPageName(e.target.value)}
               onBlur={handleTitleBlur}
               aria-label="Page title"
-              className="w-36 sm:w-44 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-sm font-semibold text-foreground transition-colors hover:border-border/70 focus:border-primary focus:bg-card focus:outline-none"
+              className="w-28 sm:w-36 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-sm font-semibold text-foreground transition-colors hover:border-border/70 focus:border-primary focus:bg-card focus:outline-none"
             />
-            <span className="hidden md:inline-flex rounded-md border border-border/70 bg-card px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
-              /{funnelPageDetails.pathName || ""}
+            <span className="hidden xl:inline-flex items-center gap-1 rounded-md border border-border/70 bg-card px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+              {saving ? (
+                <>
+                  <Loader2 className="h-2.5 w-2.5 animate-spin text-primary" />
+                  Saving…
+                </>
+              ) : state.editor.dirty ? (
+                <>
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                  Unsaved
+                </>
+              ) : (
+                <>
+                  <Check className="h-2.5 w-2.5 text-emerald-400" />
+                  Saved
+                </>
+              )}
             </span>
           </div>
         </div>
 
-        {/* Center: Smooth Device Switcher */}
-        <div className="flex items-center gap-1 rounded-lg border border-border/80 bg-card p-0.5">
-          {DEVICES.map((d) => {
-            const Icon = d.icon;
-            const active = state.editor.device === d.id;
-            return (
-              <Tooltip key={d.id}>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      dispatch({
-                        type: "CHANGE_DEVICE",
-                        payload: { device: d.id },
-                      })
-                    }
-                    className={cn(
-                      "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-all duration-150",
-                      active
-                        ? "bg-primary/15 text-primary"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    <span className="hidden lg:inline font-mono text-[10px]">
-                      {d.width}
-                    </span>
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">
-                  {d.label} ({d.width})
-                </TooltipContent>
-              </Tooltip>
-            );
-          })}
+        {/* Center: Smooth Device Switcher + Zoom + Wireframe */}
+        <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-0.5 rounded-lg border border-border/80 bg-card p-0.5">
+            {DEVICES.map((d) => {
+              const Icon = d.icon;
+              const active = state.editor.device === d.id;
+              return (
+                <Tooltip key={d.id}>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      data-testid={`device-${d.id.toLowerCase()}`}
+                      onClick={() =>
+                        dispatch({
+                          type: "CHANGE_DEVICE",
+                          payload: { device: d.id },
+                        })
+                      }
+                      className={cn(
+                        "inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-all duration-150",
+                        active
+                          ? "bg-primary/15 text-primary"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      <span className="hidden lg:inline font-mono text-[10px]">
+                        {d.width}
+                      </span>
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">
+                    {d.label} ({d.width})
+                  </TooltipContent>
+                </Tooltip>
+              );
+            })}
+          </div>
+
+          <select
+            aria-label="Canvas zoom"
+            value={String(state.editor.zoom)}
+            onChange={(e) =>
+              dispatch({
+                type: "SET_ZOOM",
+                payload: { zoom: Number(e.target.value) },
+              })
+            }
+            className="hidden md:block h-8 rounded-lg border border-border/80 bg-card px-2 font-mono text-[11px] text-muted-foreground focus:border-primary focus:outline-none"
+          >
+            <option value="0.75">75%</option>
+            <option value="0.9">90%</option>
+            <option value="1">100%</option>
+          </select>
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                data-testid="toggle-wireframe"
+                onClick={() => dispatch({ type: "TOGGLE_WIREFRAME" })}
+                className={cn(
+                  "hidden sm:flex h-8 w-8 items-center justify-center rounded-lg border transition-colors",
+                  state.editor.wireframeMode
+                    ? "border-primary/50 bg-primary/15 text-primary"
+                    : "border-border/80 bg-card text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Grid className="h-3.5 w-3.5" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">Wireframe Outlines (⌘E)</TooltipContent>
+          </Tooltip>
         </div>
 
         {/* Right: Undo/Redo, Preview, Save */}
@@ -308,7 +476,7 @@ export default function FunnelEditorNavigation({
           <Button
             size="sm"
             disabled={saving}
-            onClick={handleSave}
+            onClick={() => handleSave(false)}
             className="h-8 gap-1.5 px-3 text-xs"
           >
             {saving ? (
