@@ -2,7 +2,6 @@
 
 import { PricesList, TicketDetails } from "@/lib/types";
 import { Agency, Contact, Plan, User } from "@prisma/client";
-import { setDate } from "date-fns";
 import { createContext, useContext, useEffect, useState } from "react";
 
 interface ModalProviderProps {
@@ -50,7 +49,8 @@ const ModalProvider: React.FC<ModalProviderProps> = ({ children }) => {
   ) => {
     if (modal) {
       if (fetchData) {
-        setdata({ ...data, ...(await fetchData()) } || {});
+        const fetched = await fetchData();
+        setdata((prev) => ({ ...prev, ...(fetched || {}) }));
       }
       setShowingModal(modal);
       setisOpen(true);
@@ -62,12 +62,10 @@ const ModalProvider: React.FC<ModalProviderProps> = ({ children }) => {
     setdata({});
   };
 
-  if (!isMounted) return null;
-
   return (
     <ModalContext.Provider value={{ data, setOpen, setClose, isOpen }}>
       {children}
-      {showingModal}
+      {isMounted ? showingModal : null}
     </ModalContext.Provider>
   );
 };

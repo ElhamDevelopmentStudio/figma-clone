@@ -30,6 +30,12 @@ const Navigation = () => {
             Pipelines
           </Link>
           <Link
+            href="#automations"
+            className="transition-colors hover:text-foreground"
+          >
+            Automations
+          </Link>
+          <Link
             href="#pricing"
             className="transition-colors hover:text-foreground"
           >

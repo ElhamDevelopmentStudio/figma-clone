@@ -3,7 +3,6 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/providers/theme-provider";
 import ModalProvider from "@/providers/ModalProvider";
-import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "sonner";
 import { NavigationProgress } from "@/components/global/NavigationProgress";
 import { PWAProvider } from "@/components/global/PWAProvider";
@@ -72,10 +71,7 @@ export default function RootLayout({
             <NavigationProgress />
           </Suspense>
           <PWAProvider>
-            <ModalProvider>
-              {children}
-              <Toaster />
-            </ModalProvider>
+            <ModalProvider>{children}</ModalProvider>
           </PWAProvider>
           <SonnerToaster position="bottom-right" theme="system" />
         </ThemeProvider>

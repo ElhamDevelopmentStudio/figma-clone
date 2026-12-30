@@ -173,6 +173,73 @@ const HomePage: React.FC = () => {
         </div>
       </section>
 
+      {/* Feature 3: Visual Automations Studio */}
+      <section
+        id="automations"
+        className="scroll-mt-20 border-b border-border/80 bg-background py-20 sm:py-28"
+      >
+        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-5 sm:px-8 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-5">
+            <p className="font-mono text-[12px] font-medium uppercase tracking-[0.14em] text-primary">
+              Automations Studio
+            </p>
+            <h2 className="text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">
+              Connect forms, deals, and webhooks on one visual canvas.
+            </h2>
+            <p className="text-[15px] leading-[1.7] text-muted-foreground">
+              Trigger workflows from funnel form submissions, Stripe checkouts,
+              pipeline stage moves, or incoming webhooks. Branch with
+              conditions, simulate safely with Dry-Run, and inspect every step
+              in the execution debugger.
+            </p>
+            <ul className="space-y-2.5 pt-2 text-[14px] text-foreground/90">
+              {[
+                "14 built-in trigger, logic, CRM, and Slack/Discord/HTTP nodes",
+                "Safe Dry-Run simulation mode before going live",
+                "Real-time step-by-step execution logs and async webhook queue",
+              ].map((item) => (
+                <li key={item} className="flex items-start gap-2.5">
+                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="lg:col-span-7">
+            <div className="rounded-2xl border border-border/80 bg-card/70 p-6 shadow-xl">
+              <div className="flex items-center justify-between border-b border-border/60 pb-3 text-xs text-muted-foreground">
+                <span className="font-mono">New Lead Welcome · Active</span>
+                <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] text-emerald-400">
+                  Dry-Run Ready
+                </span>
+              </div>
+              <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {[
+                  { step: "01 Trigger", title: "Funnel Form Submitted", desc: "Captures lead name & email" },
+                  { step: "02 Condition", title: "IF Deal Value > $1,000", desc: "Routes VIP leads instantly" },
+                  { step: "03 Action", title: "Create Deal & Notify", desc: "Adds ticket + Slack alert" },
+                ].map((node) => (
+                  <div
+                    key={node.step}
+                    className="rounded-xl border border-border/70 bg-background/80 p-3.5 space-y-1"
+                  >
+                    <p className="font-mono text-[10px] uppercase tracking-wider text-primary">
+                      {node.step}
+                    </p>
+                    <p className="text-xs font-semibold text-foreground">
+                      {node.title}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {node.desc}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Clean 3-Column Capabilities Strip */}
       <section className="border-b border-border/80 bg-card/40 py-20 sm:py-24">
         <div className="mx-auto max-w-6xl px-5 sm:px-8">
