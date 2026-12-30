@@ -6,7 +6,6 @@ import {
   Background,
   BackgroundVariant,
   Connection,
-  Controls,
   Edge,
   MiniMap,
   Node,
@@ -23,8 +22,11 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  GripVertical,
   LayoutGrid,
   Loader2,
+  Maximize2,
+  Minus,
   Play,
   Plus,
   Save,
@@ -84,6 +86,14 @@ type Props = {
 const nodeTypes = { workflowNode: WorkflowNodeComponent };
 const edgeTypes = { workflowEdge: WorkflowEdge };
 
+const CATEGORY_FILTERS: { id: "all" | NodeCategory; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "trigger", label: "Triggers" },
+  { id: "logic", label: "Logic" },
+  { id: "crm", label: "CRM" },
+  { id: "integration", label: "Apps" },
+];
+
 function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
   const reactFlow = useReactFlow();
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -104,6 +114,9 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
     initialAutomation.nodes[0]?.id || null
   );
   const [paletteQuery, setPaletteQuery] = useState("");
+  const [activeCategory, setActiveCategory] = useState<"all" | NodeCategory>(
+    "all"
+  );
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -176,7 +189,7 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
         const anchor =
           nodes.find((n) => n.id === selectedNodeId) || nodes[nodes.length - 1];
         position = anchor
-          ? { x: anchor.position.x + 310, y: anchor.position.y }
+          ? { x: anchor.position.x + 340, y: anchor.position.y }
           : { x: 140, y: 180 };
       }
 
@@ -256,7 +269,7 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
     );
     setNodes(laidOut as unknown as Node[]);
     setDirty(true);
-    setTimeout(() => reactFlow.fitView({ padding: 0.2, duration: 300 }), 40);
+    setTimeout(() => reactFlow.fitView({ padding: 0.22, duration: 300 }), 40);
   };
 
   const handleDuplicateSelected = useCallback(() => {
@@ -294,7 +307,6 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
 
   const handleExecuteTest = async () => {
     setRunning(true);
-    // Mark all nodes running visually
     setNodes((nds) =>
       nds.map((n) => ({
         ...n,
@@ -302,7 +314,6 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
       }))
     );
 
-    // Parse sample payload from trigger node if present
     const triggerNode = nodes.find(
       (n) =>
         NODE_REGISTRY[(n.data as WorkflowNodeData).kind]?.category === "trigger"
@@ -332,7 +343,6 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
 
       const stepMap = new Map(result.steps.map((s) => [s.nodeId, s]));
 
-      // Stamp execution status onto canvas nodes
       setNodes((nds) =>
         nds.map((n) => {
           const step = stepMap.get(n.id);
@@ -348,7 +358,6 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
         })
       );
 
-      // Animate edges along executed nodes
       setEdges((eds) =>
         eds.map((e) => {
           const srcStep = stepMap.get(e.source);
@@ -366,7 +375,9 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
       setDrawerOpen(true);
 
       if (result.status === "SUCCESS") {
-        toast.success(`Executed ${result.steps.length} nodes in ${result.durationMs}ms`);
+        toast.success(
+          `Executed ${result.steps.length} nodes in ${result.durationMs}ms`
+        );
       } else {
         toast.error(result.error || "Execution finished with an error");
       }
@@ -377,7 +388,6 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
     }
   };
 
-  // Global Studio keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -413,7 +423,9 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
   const onDrop = useCallback(
     (e: React.DragEvent) => {
       e.preventDefault();
-      const kind = e.dataTransfer.getData("application/projex-node") as WorkflowNodeKind;
+      const kind = e.dataTransfer.getData(
+        "application/projex-node"
+      ) as WorkflowNodeKind;
       if (!kind || !NODE_REGISTRY[kind]) return;
       const position = reactFlow.screenToFlowPosition({
         x: e.clientX,
@@ -426,7 +438,10 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
 
   const groupedPalette = useMemo(() => {
     const q = paletteQuery.trim().toLowerCase();
-    const groups: NodeCategory[] = ["trigger", "logic", "crm", "integration"];
+    const groups: NodeCategory[] =
+      activeCategory === "all"
+        ? ["trigger", "logic", "crm", "integration"]
+        : [activeCategory];
     return groups
       .map((cat) => ({
         cat,
@@ -439,7 +454,7 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
         ),
       }))
       .filter((g) => g.items.length > 0);
-  }, [paletteQuery]);
+  }, [paletteQuery, activeCategory]);
 
   const selectedNodeStepLog = useMemo(
     () =>
@@ -450,16 +465,23 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-background text-foreground overflow-hidden">
-      {/* Top Bar */}
-      <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border/80 bg-background px-3 select-none">
-        <div className="flex min-w-0 items-center gap-2.5">
+      {/* Sleek Studio Header */}
+      <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border/70 bg-background/95 px-3.5 backdrop-blur-md select-none">
+        <div className="flex min-w-0 items-center gap-2">
           <Link
             href={`/subaccount/${subAccountId}/automations`}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             title="Back to Automations Hub"
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
+
+          <span className="hidden sm:inline text-xs text-muted-foreground/70">
+            Automations
+          </span>
+          <span className="hidden sm:inline text-xs text-muted-foreground/40">
+            /
+          </span>
 
           <input
             value={name}
@@ -468,59 +490,42 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
               setDirty(true);
             }}
             aria-label="Workflow name"
-            className="w-44 sm:w-64 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-sm font-semibold text-foreground transition-colors hover:border-border/70 focus:border-primary focus:bg-card focus:outline-none"
+            className="w-44 sm:w-64 truncate rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-[13.5px] font-semibold tracking-tight text-foreground transition-colors hover:border-border/70 focus:border-primary focus:bg-card focus:outline-none"
           />
 
           {dirty && (
-            <span className="hidden md:inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] text-amber-400">
+            <span className="hidden md:inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] text-amber-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
               Unsaved
             </span>
           )}
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="hidden sm:flex items-center gap-2 rounded-lg border border-border/80 bg-card px-2.5 py-1">
-            <span className="font-mono text-[10px] uppercase text-muted-foreground">
+          <div className="hidden sm:flex items-center gap-2 rounded-full border border-border/70 bg-card/70 pl-2.5 pr-1.5 py-1">
+            <span
+              className={cn(
+                "h-1.5 w-1.5 rounded-full",
+                published ? "bg-emerald-400 animate-pulse" : "bg-zinc-500"
+              )}
+            />
+            <span className="font-mono text-[10px] font-medium text-muted-foreground">
               {published ? "Active" : "Paused"}
             </span>
             <Switch
               checked={published}
               onCheckedChange={handleToggleLive}
               aria-label="Toggle workflow active"
+              className="scale-75"
             />
           </div>
 
           <Button
             variant="outline"
             size="sm"
-            onClick={handleTidyLayout}
-            className="hidden md:inline-flex h-8 gap-1.5 px-2.5 text-xs border-border/80 bg-card"
-            title="Auto-arrange nodes cleanly"
-          >
-            <LayoutGrid className="h-3.5 w-3.5" />
-            Tidy
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={running}
-            onClick={handleExecuteTest}
-            className="h-8 gap-1.5 px-3 text-xs border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 hover:text-primary"
-          >
-            {running ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Play className="h-3.5 w-3.5 fill-current" />
-            )}
-            <span>Execute Workflow</span>
-          </Button>
-
-          <Button
-            size="sm"
             disabled={saving}
             onClick={handleSave}
-            className="h-8 gap-1.5 px-3 text-xs"
+            className="h-8 gap-1.5 px-3 text-xs border-border/80 bg-card hover:bg-muted"
           >
             {saving ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -529,34 +534,77 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
             )}
             <span>Save</span>
           </Button>
+
+          <Button
+            size="sm"
+            disabled={running}
+            onClick={handleExecuteTest}
+            className="h-8 gap-1.5 px-3.5 text-xs font-medium shadow-sm shadow-primary/20"
+          >
+            {running ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Play className="h-3 w-3 fill-current" />
+            )}
+            <span>Execute</span>
+          </Button>
         </div>
       </header>
 
       {/* Main 3-Pane Workspace */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        {/* Left Node Palette */}
-        <aside className="hidden md:flex w-[256px] shrink-0 flex-col border-r border-border/80 bg-background select-none">
-          <div className="border-b border-border/70 p-2.5">
+        {/* Left Side Rail — Airy Linear/Raycast-style Node Library */}
+        <aside className="hidden md:flex w-[264px] shrink-0 flex-col border-r border-border/70 bg-background/95 select-none">
+          <div className="space-y-2.5 border-b border-border/60 p-3">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/70" />
               <Input
                 value={paletteQuery}
                 onChange={(e) => setPaletteQuery(e.target.value)}
                 placeholder="Search nodes…"
-                className="h-8 pl-8 text-xs"
+                className="h-8 rounded-lg border-border/70 bg-card/60 pl-8 text-xs placeholder:text-muted-foreground/60"
               />
+            </div>
+
+            {/* Category Filter Pills */}
+            <div className="flex flex-wrap gap-1">
+              {CATEGORY_FILTERS.map((f) => {
+                const active = activeCategory === f.id;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setActiveCategory(f.id)}
+                    className={cn(
+                      "rounded-md px-2 py-1 text-[10.5px] font-medium transition-colors",
+                      active
+                        ? "bg-primary/15 text-primary"
+                        : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                    )}
+                  >
+                    {f.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-2.5 space-y-4">
+          <div className="flex-1 overflow-y-auto px-2 py-3 space-y-4">
             {groupedPalette.map(({ cat, items }) => {
               const meta = CATEGORY_META[cat];
               return (
-                <div key={cat} className="space-y-1.5">
-                  <p className="px-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                    {meta.label}
-                  </p>
-                  <div className="space-y-1.5">
+                <div key={cat} className="space-y-1">
+                  <div className="flex items-center gap-1.5 px-2 pb-1">
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: meta.hex }}
+                    />
+                    <p className="font-mono text-[10px] font-medium uppercase tracking-wider text-muted-foreground/75">
+                      {meta.label}
+                    </p>
+                  </div>
+
+                  <div className="space-y-0.5">
                     {items.map((item) => {
                       const Icon = getNodeIcon(item.kind);
                       return (
@@ -571,25 +619,30 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
                             e.dataTransfer.effectAllowed = "move";
                           }}
                           onClick={() => addNodeToCanvas(item.kind)}
-                          className="group flex cursor-grab active:cursor-grabbing items-center gap-2.5 rounded-xl border border-border/70 bg-card/70 p-2.5 transition-all hover:border-primary/50 hover:bg-card"
+                          className="group flex cursor-grab active:cursor-grabbing items-center gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-muted/55"
                         >
                           <div
-                            className={cn(
-                              "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border",
-                              meta.badgeClass
-                            )}
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10"
+                            style={{
+                              background: `linear-gradient(145deg, ${meta.hex}22 0%, ${meta.hex}08 100%)`,
+                              color: meta.hex,
+                            }}
                           >
                             <Icon className="h-3.5 w-3.5" />
                           </div>
+
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-xs font-medium text-foreground group-hover:text-primary transition-colors">
+                            <p className="truncate text-[12px] font-medium text-foreground/90 group-hover:text-foreground">
                               {item.label}
                             </p>
-                            <p className="truncate text-[10px] text-muted-foreground">
+                            <p className="truncate text-[10.5px] text-muted-foreground/75">
                               {item.shortDesc}
                             </p>
                           </div>
-                          <Plus className="h-3.5 w-3.5 shrink-0 text-muted-foreground/40 group-hover:text-primary" />
+
+                          <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                            <GripVertical className="h-3.5 w-3.5 text-muted-foreground/60" />
+                          </div>
                         </div>
                       );
                     })}
@@ -598,9 +651,13 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
               );
             })}
           </div>
+
+          <div className="border-t border-border/60 px-3 py-2 text-[10.5px] text-muted-foreground/75">
+            Drag onto canvas or click to append
+          </div>
         </aside>
 
-        {/* Center Canvas + Bottom Execution Debugger */}
+        {/* Center Canvas + Floating Glass HUD + Bottom Debugger */}
         <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
           <div ref={wrapperRef} className="relative flex-1 min-h-0">
             <ReactFlow
@@ -641,11 +698,10 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
             >
               <Background
                 variant={BackgroundVariant.Dots}
-                gap={20}
-                size={1.2}
-                color="hsl(var(--muted-foreground) / 0.25)"
+                gap={22}
+                size={1.25}
+                color="hsl(var(--muted-foreground) / 0.22)"
               />
-              <Controls className="!rounded-xl !border !border-border/80 !bg-card !shadow-lg [&>button]:!border-border/60 [&>button]:!bg-card [&>button]:!text-foreground [&>button:hover]:!bg-muted" />
               <MiniMap
                 pannable
                 zoomable
@@ -655,13 +711,53 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
                   return CATEGORY_META[cat].hex;
                 }}
                 maskColor="rgba(9, 9, 11, 0.72)"
-                className="!rounded-xl !border !border-border/80 !bg-card/90 !shadow-lg"
+                className="!bottom-4 !right-4 !rounded-xl !border !border-border/70 !bg-card/85 !shadow-xl backdrop-blur-md"
               />
             </ReactFlow>
+
+            {/* Floating Bottom-Center Glass Canvas HUD (Figma / n8n v2 style) */}
+            <div className="pointer-events-auto absolute bottom-4 left-1/2 z-20 -translate-x-1/2 flex items-center gap-0.5 rounded-full border border-border/80 bg-card/90 p-1 shadow-xl shadow-black/30 backdrop-blur-md">
+              <button
+                type="button"
+                onClick={() => reactFlow.zoomOut({ duration: 200 })}
+                title="Zoom out"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => reactFlow.zoomIn({ duration: 200 })}
+                title="Zoom in"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => reactFlow.fitView({ padding: 0.22, duration: 250 })}
+                title="Fit to screen"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <Maximize2 className="h-3.5 w-3.5" />
+              </button>
+
+              <span className="mx-1 h-4 w-px bg-border/80" />
+
+              <button
+                type="button"
+                onClick={handleTidyLayout}
+                title="Auto-tidy layout"
+                className="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <LayoutGrid className="h-3.5 w-3.5 text-primary" />
+                <span>Tidy</span>
+              </button>
+            </div>
           </div>
 
           {/* Bottom Execution Debugger Drawer */}
-          <div className="shrink-0 border-t border-border/80 bg-card/95">
+          <div className="shrink-0 border-t border-border/70 bg-card/95 backdrop-blur-md">
             <div className="flex h-9 items-center justify-between px-3.5">
               <button
                 type="button"
@@ -692,7 +788,7 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
                       setActiveExecId(e.target.value);
                       setDrawerOpen(true);
                     }}
-                    className="h-6 rounded border border-border bg-background px-2 font-mono text-[10px] text-muted-foreground"
+                    className="h-6 rounded-md border border-border/80 bg-background px-2 font-mono text-[10px] text-muted-foreground"
                   >
                     {executions.map((ex, idx) => (
                       <option key={ex.id} value={ex.id}>
@@ -720,7 +816,7 @@ function StudioInner({ subAccountId, initialAutomation, resources }: Props) {
               <div className="h-44 overflow-y-auto border-t border-border/70 p-3">
                 {!activeExecution ? (
                   <p className="py-8 text-center text-xs text-muted-foreground">
-                    Click <strong className="text-foreground">Execute Workflow</strong>{" "}
+                    Click <strong className="text-foreground">Execute</strong>{" "}
                     above to run a live test and inspect step-by-step output.
                   </p>
                 ) : (

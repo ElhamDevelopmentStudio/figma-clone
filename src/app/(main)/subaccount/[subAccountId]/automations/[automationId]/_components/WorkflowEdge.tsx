@@ -5,10 +5,11 @@ import {
   BaseEdge,
   EdgeLabelRenderer,
   EdgeProps,
-  getSmoothStepPath,
+  getBezierPath,
   useReactFlow,
 } from "@xyflow/react";
 import { X } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export default function WorkflowEdge({
   id,
@@ -24,30 +25,53 @@ export default function WorkflowEdge({
   style,
 }: EdgeProps) {
   const { setEdges } = useReactFlow();
-  const [edgePath, labelX, labelY] = getSmoothStepPath({
+  const [edgePath, labelX, labelY] = getBezierPath({
     sourceX,
     sourceY,
     sourcePosition,
     targetX,
     targetY,
     targetPosition,
-    borderRadius: 16,
+    curvature: 0.35,
   });
+
+  const labelStr = label ? String(label) : "";
+  const isTrue = labelStr.toLowerCase() === "true";
+  const isFalse = labelStr.toLowerCase() === "false";
+
+  const strokeColor = animated
+    ? "#10b981"
+    : selected
+      ? "#10b981"
+      : isTrue
+        ? "rgba(16, 185, 129, 0.55)"
+        : isFalse
+          ? "rgba(244, 63, 94, 0.5)"
+          : "hsl(var(--muted-foreground) / 0.38)";
 
   return (
     <>
+      {/* Subtle glow underlay when active or selected */}
+      {(animated || selected) && (
+        <path
+          d={edgePath}
+          fill="none"
+          stroke="#10b981"
+          strokeOpacity={0.22}
+          strokeWidth={6}
+          className="pointer-events-none"
+        />
+      )}
+
       <BaseEdge
         path={edgePath}
         style={{
           strokeWidth: selected || animated ? 2.25 : 1.75,
-          stroke: animated
-            ? "#10b981"
-            : selected
-              ? "#10b981"
-              : "hsl(var(--muted-foreground) / 0.45)",
+          stroke: strokeColor,
           ...style,
         }}
       />
+
       <EdgeLabelRenderer>
         <div
           style={{
@@ -57,9 +81,19 @@ export default function WorkflowEdge({
           }}
           className="nodrag nopan flex items-center gap-1"
         >
-          {label && (
-            <span className="rounded-full border border-border/80 bg-card/95 px-2 py-0.5 font-mono text-[9.5px] font-medium text-muted-foreground shadow-sm">
-              {String(label)}
+          {labelStr && (
+            <span
+              className={cn(
+                "rounded-full border px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider shadow-sm backdrop-blur-md",
+                isTrue &&
+                  "border-emerald-500/35 bg-emerald-950/90 text-emerald-300",
+                isFalse && "border-rose-500/35 bg-rose-950/90 text-rose-300",
+                !isTrue &&
+                  !isFalse &&
+                  "border-border/80 bg-card/95 text-muted-foreground"
+              )}
+            >
+              {labelStr}
             </span>
           )}
           {selected && (

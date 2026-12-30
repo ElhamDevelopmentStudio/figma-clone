@@ -1,8 +1,8 @@
 import dagre from "@dagrejs/dagre";
 import { StoredWorkflowEdge, StoredWorkflowNode } from "./types";
 
-const NODE_WIDTH = 248;
-const NODE_HEIGHT = 96;
+const NODE_WIDTH = 272;
+const NODE_HEIGHT = 112;
 
 export function autoLayoutGraph(
   nodes: StoredWorkflowNode[],
