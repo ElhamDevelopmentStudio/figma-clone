@@ -35,3 +35,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# e2e & local scratch artifacts
+/test-results/
+/playwright-report/
+/e2e/recordings/
+/.scratch/

@@ -1,6 +1,6 @@
 # Projex
 
-Projex is a multi-tenant agency CRM built with Next.js 14, Prisma, Clerk, Stripe, and UploadThing. It combines agency onboarding, client subaccounts, funnel publishing, sales pipelines, billing, media uploads, and team management in one codebase.
+Projex is a multi-tenant agency CRM built with Next.js 15, Prisma, PostgreSQL, Clerk, Stripe, and UploadThing. It combines agency onboarding, client subaccounts, funnel publishing, visual automations, sales pipelines, billing, media uploads, and team management in one codebase.
 
 
 ## Core capabilities
@@ -14,9 +14,9 @@ Projex is a multi-tenant agency CRM built with Next.js 14, Prisma, Clerk, Stripe
 
 ## Stack
 
-- Next.js 14 App Router
+- Next.js 15 App Router
 - TypeScript
-- Prisma with MySQL
+- Prisma with PostgreSQL
 - Clerk for auth
 - Stripe and Stripe Connect
 - UploadThing
